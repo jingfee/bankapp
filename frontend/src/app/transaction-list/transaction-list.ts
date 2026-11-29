@@ -1,43 +1,55 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CATEGORY_PALETTE, type CategoryColour, type Transaction } from '@bankapp/shared';
+import {
+  CATEGORY_PALETTE,
+  type CategoryColour,
+  type PartyNames,
+  type Transaction,
+} from '@bankapp/shared';
 import { TransactionCategoryBadge } from '../category-icon/transaction-category-badge';
 import { DateHeadingPipe } from '../formatting/date-heading.pipe';
 import { MoneyPipe } from '../formatting/money.pipe';
+import { ShortDatePipe } from '../formatting/short-date.pipe';
 import { Names, possessive } from '../names';
 import { accountLabel, shareLabels } from '../share-display';
 
 const money = new MoneyPipe();
 
 interface DayGroup {
-  date: string;
+  /** Null for the one card of a list ordered by amount, whose rows show their own date. */
+  date: string | null;
   transactions: Transaction[];
   /** The day's total, or null when the day mixes currencies. */
   sum: { amount: number; currency: string } | null;
 }
 
-/** Transactions, newest first, in one card per day; each links to its own page. */
+/**
+ * Transactions, newest first, in one card per day; each links to its own page. Ordered by amount
+ * instead, they share one card and each row shows its date.
+ */
 @Component({
   selector: 'app-transaction-list',
-  imports: [RouterLink, DateHeadingPipe, MoneyPipe, TransactionCategoryBadge],
+  imports: [RouterLink, DateHeadingPipe, MoneyPipe, ShortDatePipe, TransactionCategoryBadge],
   host: { class: 'stagger flex flex-col gap-4' },
   template: `
-    @for (group of groups(); track group.date) {
+    @for (group of groups(); track group.date ?? '') {
       <section
         [attr.data-date]="group.date"
         class="card overflow-hidden p-1 sm:p-2"
         [class.bg-surface-2]="compact()"
       >
-        <h2
-          class="flex items-baseline justify-between gap-3 px-2 pt-2 pb-1 text-xs font-medium tracking-wide text-muted uppercase sm:px-3"
-        >
-          <span>{{ group.date | dateHeading }}</span>
-          @if (group.sum; as sum) {
-            <span data-day-sum class="amount text-sm tracking-normal normal-case">{{
-              sum.amount | money: sum.currency
-            }}</span>
-          }
-        </h2>
+        @if (group.date !== null) {
+          <h2
+            class="flex items-baseline justify-between gap-3 px-2 pt-2 pb-1 text-xs font-medium tracking-wide text-muted uppercase sm:px-3"
+          >
+            <span>{{ group.date | dateHeading }}</span>
+            @if (group.sum; as sum) {
+              <span data-day-sum class="amount text-sm tracking-normal normal-case">{{
+                sum.amount | money: sum.currency
+              }}</span>
+            }
+          </h2>
+        }
         <ul>
           @for (transaction of group.transactions; track transaction.id) {
             @let pending = transaction.status === 'pending';
@@ -81,6 +93,11 @@ interface DayGroup {
                     <span
                       class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-muted sm:flex-1 sm:flex-nowrap"
                     >
+                      @if (group.date === null) {
+                        <span data-row-date class="text-muted sm:shrink-0">{{
+                          transaction.date | shortDate
+                        }}</span>
+                      }
                       <span
                         data-account
                         class="max-w-full min-w-0 truncate sm:order-last sm:ml-auto"
@@ -99,10 +116,12 @@ interface DayGroup {
                       </span>
                     </span>
                   </span>
-                  @if (showOwnShare() && badge(transaction)) {
-                    <span data-own-share class="text-sm text-muted tabular-nums"
-                      >{{ ownShareLabel() }} del {{ ownShare(transaction) }}</span
-                    >
+                  @if (showPartOf(); as who) {
+                    @if (badge(transaction)) {
+                      <span data-part class="text-sm text-muted tabular-nums"
+                        >{{ partOfLabel() }} del {{ part(transaction, who) }}</span
+                      >
+                    }
                   }
                 </span>
               </a>
@@ -117,15 +136,25 @@ export class TransactionList {
   readonly transactions = input.required<Transaction[]>();
   /** For a list nested inside another card: its day cards sit on a lighter surface, not a second card. */
   readonly compact = input(false);
-  /** Adds *din del* under the real amount of shared transactions (Min andel). */
-  readonly showOwnShare = input(false);
+  /**
+   * Adds *din del* (`owner`, Min andel) or *partnerns del* (`partner`, Partnerns andel) under the
+   * real amount of shared transactions.
+   */
+  readonly showPartOf = input<keyof PartyNames | null>(null);
+  /**
+   * `date`: newest first, one card per day. `amount`: largest first by the amount that counts, the
+   * part of {@link showPartOf} or else the real amount, refunds by their size too; newest first
+   * when equal.
+   */
+  readonly order = input<'date' | 'amount'>('date');
 
   private readonly names = inject(Names).names;
   private readonly labels = computed(() => shareLabels(this.names()));
-  /** _din_, or the owner's name in the genitive. */
-  protected readonly ownShareLabel = computed(() =>
-    possessive(this.names(), 'owner', { midSentence: true }),
-  );
+  /** _din_ or _partnerns_, or the name in the genitive. */
+  protected readonly partOfLabel = computed(() => {
+    const who = this.showPartOf();
+    return who === null ? '' : possessive(this.names(), who, { midSentence: true });
+  });
 
   protected badge(transaction: Transaction): string | null {
     const option = transaction.share.option;
@@ -140,13 +169,20 @@ export class TransactionList {
     return accountLabel(transaction, this.names());
   }
 
-  /** The owner's part of the real amount, to the öre. */
-  protected ownShare(transaction: Transaction): string {
-    return money.transform(transaction.ownerPart, transaction.amount.currency);
+  /** The owner's or the partner's part of the real amount, to the öre. */
+  protected part(transaction: Transaction, who: keyof PartyNames): string {
+    return money.transform(partOf(transaction, who), transaction.amount.currency);
   }
 
-  /** The transactions, already newest first, split into one group per day. */
+  /** The transactions, already newest first, split into one group per day, or in one by amount. */
   protected readonly groups = computed<DayGroup[]>(() => {
+    if (this.order() === 'amount') {
+      const who = this.showPartOf();
+      const size = (t: Transaction) => Math.abs(who === null ? t.amount.amount : partOf(t, who));
+      // A stable sort, so equal amounts keep their newest-first order.
+      const transactions = [...this.transactions()].sort((a, b) => size(b) - size(a));
+      return transactions.length === 0 ? [] : [{ date: null, transactions, sum: null }];
+    }
     const groups: DayGroup[] = [];
     for (const transaction of this.transactions()) {
       const last = groups.at(-1);
@@ -165,4 +201,10 @@ export class TransactionList {
     }
     return groups;
   });
+}
+
+function partOf(transaction: Transaction, who: keyof PartyNames): number {
+  return who === 'owner'
+    ? transaction.ownerPart
+    : transaction.amount.amount - transaction.ownerPart;
 }

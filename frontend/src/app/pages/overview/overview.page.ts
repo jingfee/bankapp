@@ -31,6 +31,7 @@ import { Empty } from '../../empty/empty';
 import { Page } from '../../page/page';
 import { Skeleton } from '../../skeleton/skeleton';
 import { OfflineDisabled } from '../../offline/offline-disabled';
+import { Names, partLabel } from '../../names';
 
 interface Bar<T> {
   item: T;
@@ -127,18 +128,13 @@ interface AccountRow {
 
 const money = new MoneyPipe();
 
-const VIEWS: { view: OverviewView; label: string }[] = [
-  { view: 'mine', label: 'Min andel' },
-  { view: 'full', label: 'Hela beloppet' },
-];
-
 /** Where the chosen view is remembered on this device. */
 const VIEW_KEY = 'overview-view';
 
 function storedView(): OverviewView {
   try {
     const stored = localStorage.getItem(VIEW_KEY);
-    if (stored === 'mine' || stored === 'full') return stored;
+    if (stored === 'mine' || stored === 'partner' || stored === 'full') return stored;
   } catch {
     // Storage can be blocked; the default then applies.
   }
@@ -208,7 +204,7 @@ function bars<T extends { id: number; name: string; total: number }>(
         data-view-toggle
         class="segmented w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none"
       >
-        @for (option of views; track option.view) {
+        @for (option of views(); track option.view) {
           <button
             type="button"
             [attr.data-view]="option.view"
@@ -565,7 +561,8 @@ function bars<T extends { id: number; name: string; total: number }>(
                                             <app-transaction-list
                                               [transactions]="subTransactions()"
                                               [compact]="true"
-                                              [showOwnShare]="view() === 'mine'"
+                                              [showPartOf]="partOf()"
+                                              order="amount"
                                             />
                                           </div>
                                         }
@@ -681,7 +678,17 @@ export class OverviewPage {
 
   private readonly currentMonth = monthOf(new Date());
   protected readonly month = signal(this.currentMonth);
-  protected readonly views = VIEWS;
+  private readonly names = inject(Names).names;
+  /** Min andel, Partnerns andel and Hela beloppet, by OWNER_NAME and PARTNER_NAME when set. */
+  protected readonly views = computed<{ view: OverviewView; label: string }[]>(() => [
+    { view: 'mine', label: partLabel(this.names(), 'owner') },
+    { view: 'partner', label: partLabel(this.names(), 'partner') },
+    { view: 'full', label: 'Hela beloppet' },
+  ]);
+  /** Whose part the transaction lists show under shared amounts. */
+  protected readonly partOf = computed(() =>
+    this.view() === 'mine' ? 'owner' : this.view() === 'partner' ? 'partner' : null,
+  );
   /** Min andel by default; remembered per device. */
   protected readonly view = signal<OverviewView>(storedView());
   private readonly overviewRead = this.overviewStore.overview(

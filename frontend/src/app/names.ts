@@ -85,6 +85,15 @@ function readStored(): PartyNames | undefined {
 }
 
 /**
+ * "<…> andel", for the owner's or the partner's part: _Min andel_ and _Partnerns andel_ without a
+ * name set, otherwise _Kims andel_.
+ */
+export function partLabel(names: PartyNames, who: keyof PartyNames): string {
+  if (who === 'owner' && names.owner === DEFAULT_NAMES.owner) return 'Min andel';
+  return `${possessive(names, who)} andel`;
+}
+
+/**
  * The owner's or the partner's name in the genitive, for "<…> del": _Kims_, _Lars_ (no extra s
  * after s, x or z). Without a name set it is _Din_ and _Partnerns_, lower-cased mid-sentence.
  */
