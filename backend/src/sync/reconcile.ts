@@ -291,7 +291,9 @@ function isUpcoming(transaction: EnableBankingTransaction): boolean {
  * may hold a refund as pending with the wrong sign and describe the merchant differently. So two
  * transactions are twins when currency and size of the amount agree and the description's letters
  * and digits agree, or one only adds to the other, such as a reference number the bank appends
- * when booking ("lufthansa.com" becomes "Lufthansa.com 22041073").
+ * when booking ("lufthansa.com" becomes "Lufthansa.com 22041073"). A bank may also garble letters
+ * outside a–z, such as å, ä and ö, in one of the two ("BAUHAUS L NNA 9" for "BAUHAUS LÄNNA 9"), so
+ * the descriptions also agree when their a–z letters and digits do.
  *
  * A purchase made in another currency is converted again when it books, so its amount drifts, and
  * the bank does not say it was in another currency. Allowing for `drift`, amounts within
@@ -301,7 +303,10 @@ interface TwinSignature {
   size: number;
   currency: string;
   transactionDate: string | null;
+  /** The description's letters and digits, lower-cased. */
   text: string;
+  /** Only its a–z letters and digits, for a bank that garbled the others. */
+  ascii: string;
 }
 
 /** How far a converted amount may move between reservation and booking. */
@@ -313,11 +318,13 @@ function twinSignature(row: {
   transactionDate: string | null;
   description: string;
 }): TwinSignature {
+  const text = row.description.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   return {
     size: Math.abs(row.amount),
     currency: row.currency,
     transactionDate: row.transactionDate,
-    text: row.description.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''),
+    text,
+    ascii: text.replace(/[^a-z0-9]/g, ''),
   };
 }
 
@@ -330,7 +337,12 @@ function areTwins(a: TwinSignature, b: TwinSignature, drift: boolean): boolean {
     if (Math.abs(a.size - b.size) > Math.max(a.size, b.size) * CONVERSION_DRIFT) return false;
   }
   if (a.text === b.text) return true;
-  const [short, long] = a.text.length <= b.text.length ? [a.text, b.text] : [b.text, a.text];
+  return textsAgree(a.text, b.text) || textsAgree(a.ascii, b.ascii);
+}
+
+/** The same, or one only adds to the other; an empty text agrees with nothing. */
+function textsAgree(a: string, b: string): boolean {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
   return short !== '' && long.startsWith(short);
 }
 

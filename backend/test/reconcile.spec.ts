@@ -134,6 +134,24 @@ describe('reconciling stored transactions with what the bank returns', () => {
         fetched(-35, { description: 'Lufthansa.com 22041073' }),
         true,
       ],
+      [
+        'when the bank garbled å, ä or ö in one of them',
+        { description: 'BAUHAUS L NNA 9' },
+        fetched(-35, { description: 'BAUHAUS LÄNNA 9' }),
+        true,
+      ],
+      [
+        'when the bank garbled å, ä or ö and booking appends a reference',
+        { description: 'Caf\uFFFD Sl\uFFFDjd' },
+        fetched(-35, { description: 'Café Slöjd 22041073' }),
+        true,
+      ],
+      [
+        'not when only å, ä or ö tell them apart',
+        { description: 'Å' },
+        fetched(-35, { description: 'Ö' }),
+        false,
+      ],
       ['for a refund reserved with the opposite sign', {}, fetched(35), true],
       ['not for a different amount', {}, fetched(-36), false],
       ['not for another currency', {}, fetched(-35, { currency: 'EUR' }), false],
@@ -217,6 +235,31 @@ describe('reconciling stored transactions with what the bank returns', () => {
         ['booked', -35],
         ['pending', -35],
         ['pending', -50],
+      ]);
+    });
+
+    it('drops the bank’s own pending entry whose å, ä or ö it garbled (OTHR with a creditor name)', () => {
+      const plan = reconcile(
+        nothing,
+        [
+          fetched(-566.9, {
+            status: 'pending',
+            description: 'BAUHAUS L NNA 9',
+            transactionDate: '2026-11-28',
+            bookingDate: '2026-11-29',
+            entryReference: '1455749586',
+          }),
+          fetched(-566.9, {
+            description: 'BAUHAUS LÄNNA 9',
+            transactionDate: '2026-11-28',
+            bookingDate: '2026-11-30',
+            entryReference: '1954294442',
+          }),
+        ],
+        TODAY,
+      );
+      expect(plan.insert.map((row) => [row.status, row.description])).toEqual([
+        ['booked', 'BAUHAUS LÄNNA 9'],
       ]);
     });
 
