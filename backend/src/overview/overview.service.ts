@@ -121,7 +121,12 @@ export class OverviewService {
         continue;
       }
       // Spending is money out, so expenses are negated; income is counted as it is.
-      const amount = view === 'mine' ? row.ownerPart : row.amount.amount;
+      const amount =
+        view === 'mine'
+          ? row.ownerPart
+          : view === 'partner'
+            ? row.amount.amount - row.ownerPart
+            : row.amount.amount;
       const value = row.kind === 'expense' ? -amount : amount;
       if (row.kind === 'expense') {
         const day = Number((row.purchaseDate ?? row.date).slice(8, 10));

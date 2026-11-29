@@ -406,6 +406,28 @@ describe('overview of a month', () => {
       expect(full.previous.spending).toBe(400);
     });
 
+    it('counts the partner’s part, the full amount minus the owner’s, in Partnerns andel', async () => {
+      await setAccountShare(2, 'half');
+      await api(app)
+        .put(`/api/subcategories/${ids.get('Restaurang')}/share`)
+        .send({ share: 'partner' })
+        .expect(200);
+      storeOn(1, 30000, '2026-11-25', 'Lön'); // default: the partner bears none
+      storeOn(2, -200, '2026-11-03', 'Livsmedel'); // account: 50%
+      storeOn(1, -100, '2026-11-04', 'Restaurang'); // subcategory: the partner bears it all
+      storeOn(1, -60, '2026-11-06', 'Livsmedel'); // default: the partner bears none
+      storeOn(2, -400, '2026-10-03', 'Livsmedel'); // previous month: 50%
+
+      const partner = await view('2026-11', 'partner');
+      expect(partner.totals).toEqual({ income: 0, spending: 200, net: -200 });
+      expect(partner.previous.spending).toBe(200);
+      const food = partner.categories.find((c) => c.name === 'Mat & Dryck');
+      expect(food?.subcategories.map((s) => [s.name, s.total])).toEqual([
+        ['Restaurang', 100],
+        ['Livsmedel', 100],
+      ]);
+    });
+
     it('nets a fully refunded shared purchase to 0 kr in both views, in the purchase’s month', async () => {
       await setAccountShare(2, 'half');
       const purchase = storeOn(2, -200, '2026-10-30', 'Livsmedel');
@@ -414,7 +436,7 @@ describe('overview of a month', () => {
         .put(`/api/transactions/${refund}/offset`)
         .send({ purchaseId: purchase })
         .expect(200);
-      for (const which of ['mine', 'full']) {
+      for (const which of ['mine', 'partner', 'full']) {
         expect((await view('2026-10', which)).totals.spending).toBe(0);
         expect((await view('2026-11', which)).totals.spending).toBe(0);
         expect((await view('2026-12', which)).previous.spending).toBe(0);

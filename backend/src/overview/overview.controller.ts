@@ -34,11 +34,11 @@ export class OverviewController {
     return this.overview.listForSubcategory(this.validMonth(month), Number(subcategoryId));
   }
 
-  /** `view` is `mine` (Min andel) or `full` (Hela beloppet, the default). */
+  /** `view` is `mine` (Min andel), `partner` (Partnerns andel) or `full` (Hela beloppet, the default). */
   private validView(view: string | undefined): OverviewView {
     if (view === undefined) return 'full';
-    if (view !== 'mine' && view !== 'full')
-      throw new BadRequestException('view must be mine or full');
+    if (view !== 'mine' && view !== 'partner' && view !== 'full')
+      throw new BadRequestException('view must be mine, partner or full');
     return view;
   }
 

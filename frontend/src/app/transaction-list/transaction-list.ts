@@ -1,6 +1,11 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CATEGORY_PALETTE, type CategoryColour, type Transaction } from '@bankapp/shared';
+import {
+  CATEGORY_PALETTE,
+  type CategoryColour,
+  type PartyNames,
+  type Transaction,
+} from '@bankapp/shared';
 import { TransactionCategoryBadge } from '../category-icon/transaction-category-badge';
 import { DateHeadingPipe } from '../formatting/date-heading.pipe';
 import { MoneyPipe } from '../formatting/money.pipe';
@@ -99,10 +104,12 @@ interface DayGroup {
                       </span>
                     </span>
                   </span>
-                  @if (showOwnShare() && badge(transaction)) {
-                    <span data-own-share class="text-sm text-muted tabular-nums"
-                      >{{ ownShareLabel() }} del {{ ownShare(transaction) }}</span
-                    >
+                  @if (showPartOf(); as who) {
+                    @if (badge(transaction)) {
+                      <span data-part class="text-sm text-muted tabular-nums"
+                        >{{ partOfLabel() }} del {{ part(transaction, who) }}</span
+                      >
+                    }
                   }
                 </span>
               </a>
@@ -117,15 +124,19 @@ export class TransactionList {
   readonly transactions = input.required<Transaction[]>();
   /** For a list nested inside another card: its day cards sit on a lighter surface, not a second card. */
   readonly compact = input(false);
-  /** Adds *din del* under the real amount of shared transactions (Min andel). */
-  readonly showOwnShare = input(false);
+  /**
+   * Adds *din del* (`owner`, Min andel) or *partnerns del* (`partner`, Partnerns andel) under the
+   * real amount of shared transactions.
+   */
+  readonly showPartOf = input<keyof PartyNames | null>(null);
 
   private readonly names = inject(Names).names;
   private readonly labels = computed(() => shareLabels(this.names()));
-  /** _din_, or the owner's name in the genitive. */
-  protected readonly ownShareLabel = computed(() =>
-    possessive(this.names(), 'owner', { midSentence: true }),
-  );
+  /** _din_ or _partnerns_, or the name in the genitive. */
+  protected readonly partOfLabel = computed(() => {
+    const who = this.showPartOf();
+    return who === null ? '' : possessive(this.names(), who, { midSentence: true });
+  });
 
   protected badge(transaction: Transaction): string | null {
     const option = transaction.share.option;
@@ -140,9 +151,11 @@ export class TransactionList {
     return accountLabel(transaction, this.names());
   }
 
-  /** The owner's part of the real amount, to the öre. */
-  protected ownShare(transaction: Transaction): string {
-    return money.transform(transaction.ownerPart, transaction.amount.currency);
+  /** The owner's or the partner's part of the real amount, to the öre. */
+  protected part(transaction: Transaction, who: keyof PartyNames): string {
+    const value =
+      who === 'owner' ? transaction.ownerPart : transaction.amount.amount - transaction.ownerPart;
+    return money.transform(value, transaction.amount.currency);
   }
 
   /** The transactions, already newest first, split into one group per day. */

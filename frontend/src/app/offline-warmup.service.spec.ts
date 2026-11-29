@@ -51,8 +51,10 @@ describe('warming up saved data', () => {
     expect(fetched()).toEqual(
       [
         '/api/overview?month=2026-11&view=mine',
+        '/api/overview?month=2026-11&view=partner',
         '/api/overview?month=2026-11&view=full',
         '/api/overview?month=2026-10&view=mine',
+        '/api/overview?month=2026-10&view=partner',
         '/api/overview?month=2026-10&view=full',
         '/api/overview/transactions?month=2026-11',
         '/api/overview/transactions?month=2026-10',
@@ -93,7 +95,7 @@ describe('warming up saved data', () => {
 
       warmup.rerun();
 
-      expect(fetched()).toHaveLength(19);
+      expect(fetched()).toHaveLength(21);
     });
 
     it('does nothing when nobody is signed in', () => {
@@ -119,7 +121,7 @@ describe('warming up saved data', () => {
 
     it('runs once the owner is in the app, and only once however much they navigate', async () => {
       await router.navigateByUrl('/banker');
-      expect(fetched()).toHaveLength(19);
+      expect(fetched()).toHaveLength(21);
 
       await router.navigateByUrl('/delat');
       await router.navigateByUrl('/');
@@ -133,7 +135,7 @@ describe('warming up saved data', () => {
       await router.navigateByUrl('/logga-in');
       await router.navigateByUrl('/banker');
 
-      expect(fetched()).toHaveLength(19);
+      expect(fetched()).toHaveLength(21);
     });
   });
 });

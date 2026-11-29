@@ -190,7 +190,7 @@ describe('TransactionsPage', () => {
       li.querySelector('[data-share-badge]')?.textContent?.trim(),
     );
     expect(badges).toEqual(['50/50', 'Hushåll', 'Partner', undefined]);
-    expect(page.querySelector('[data-own-share]')).toBeNull();
+    expect(page.querySelector('[data-part]')).toBeNull();
   });
 
   it('links each transaction to its page', async () => {

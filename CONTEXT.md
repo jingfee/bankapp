@@ -248,7 +248,7 @@ What the owner bears of a transaction: its share's percentage of the full amount
 _Avoid_: My share, own amount, net amount
 
 **Partner's part** (sv: _Partnerns andel_):
-What the partner bears of a transaction: the full amount minus the owner's part, so the two always add up to the amount. The settlement balance moves by it for a transaction paid by the owner, and by the owner's part for one paid by the partner.
+What the partner bears of a transaction: the full amount minus the owner's part, so the two always add up to the amount. _Partnerns andel_ totals on the overview are the sum of each transaction's partner's part; the overview names it, like _Min andel_, by `PARTNER_NAME` (e.g. _Robins andel_). The settlement balance moves by it for a transaction paid by the owner, and by the owner's part for one paid by the partner.
 _Avoid_: Partner share, other half, remainder
 
 **Household ratio** (sv: _Hushållsandel_):
