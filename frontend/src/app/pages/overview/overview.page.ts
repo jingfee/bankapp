@@ -562,6 +562,7 @@ function bars<T extends { id: number; name: string; total: number }>(
                                               [transactions]="subTransactions()"
                                               [compact]="true"
                                               [showPartOf]="partOf()"
+                                              order="amount"
                                             />
                                           </div>
                                         }

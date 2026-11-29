@@ -802,6 +802,73 @@ describe('OverviewPage', () => {
       expect(rows[1]?.querySelector('[data-part]')).toBeNull();
     });
 
+    const openLivsmedel = async (fixture: Parameters<typeof click>[0], page: HTMLElement) => {
+      await click(fixture, row(page, 'Mat & Dryck')?.querySelector('button') ?? null);
+      await click(fixture, page.querySelector('[data-subcategory-row="Livsmedel"] button'));
+    };
+    const order = (page: HTMLElement) =>
+      Array.from(page.querySelectorAll('li[data-transaction] [data-description]')).map((d) =>
+        text(d),
+      );
+    // Newest first, as the server sends them.
+    const mixed = () => [
+      transaction(1, {
+        date: '2026-11-20',
+        amount: { amount: -50, currency: 'SEK' },
+        ownerPart: -50,
+      }),
+      transaction(2, {
+        date: '2026-11-15',
+        amount: { amount: -300, currency: 'SEK' },
+        share: { option: 'half', percent: 50, source: 'account' },
+        ownerPart: -150,
+      }),
+      transaction(3, {
+        date: '2026-11-12',
+        amount: { amount: 120, currency: 'SEK' },
+        ownerPart: 120,
+      }),
+      transaction(4, {
+        date: '2026-11-08',
+        amount: { amount: -200, currency: 'SEK' },
+        share: { option: 'partner', percent: 0, source: 'subcategory' },
+        ownerPart: 0,
+      }),
+      transaction(5, {
+        date: '2026-11-02',
+        amount: { amount: -50, currency: 'SEK' },
+        ownerPart: -50,
+      }),
+    ];
+
+    it('orders drill-down rows by the owner’s part, largest first and newest first when equal, in one card with dates', async () => {
+      const { fixture, page } = await render(body());
+      drillDown('2026-11', 12, mixed());
+      await openLivsmedel(fixture, page);
+
+      expect(order(page)).toEqual(['Köp 2', 'Köp 3', 'Köp 1', 'Köp 5', 'Köp 4']);
+      expect(page.querySelectorAll('section[data-date]')).toHaveLength(0);
+      expect(text(page.querySelector('li[data-transaction] [data-row-date]'))).toBe('15 nov');
+    });
+
+    it('orders drill-down rows by the partner’s part in Partnerns andel', async () => {
+      localStorage.setItem('overview-view', 'partner');
+      const { fixture, page } = await render(body(), accountsOf([]), null, 'partner');
+      drillDown('2026-11', 12, mixed());
+      await openLivsmedel(fixture, page);
+
+      expect(order(page)).toEqual(['Köp 4', 'Köp 2', 'Köp 1', 'Köp 3', 'Köp 5']);
+    });
+
+    it('orders drill-down rows by the real amount in Hela beloppet', async () => {
+      localStorage.setItem('overview-view', 'full');
+      const { fixture, page } = await render(body(), accountsOf([]), null, 'full');
+      drillDown('2026-11', 12, mixed());
+      await openLivsmedel(fixture, page);
+
+      expect(order(page)).toEqual(['Köp 2', 'Köp 4', 'Köp 3', 'Köp 1', 'Köp 5']);
+    });
+
     it('leaves out din del in Hela beloppet', async () => {
       localStorage.setItem('overview-view', 'full');
       const { fixture, page } = await render(body(), accountsOf([]), null, 'full');
