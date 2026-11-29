@@ -202,16 +202,20 @@ function bars<T extends { id: number; name: string; total: number }>(
         role="group"
         aria-label="Visa"
         data-view-toggle
-        class="segmented w-full sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none"
+        class="segmented w-full sm:w-auto [&>button]:min-w-0 [&>button]:flex-auto [&>button]:px-2.5 sm:[&>button]:flex-none sm:[&>button]:px-3.5"
       >
         @for (option of views(); track option.view) {
+          <!-- On a phone the full labels do not fit on one line, so the share views show just the name. -->
           <button
             type="button"
+            class="truncate whitespace-nowrap"
             [attr.data-view]="option.view"
+            [attr.aria-label]="option.label"
             [attr.aria-pressed]="view() === option.view"
             (click)="setView(option.view)"
           >
-            {{ option.label }}
+            <span data-short-label class="sm:hidden">{{ option.short }}</span>
+            <span data-label class="hidden sm:inline">{{ option.label }}</span>
           </button>
         }
       </div>
@@ -680,11 +684,22 @@ export class OverviewPage {
   protected readonly month = signal(this.currentMonth);
   private readonly names = inject(Names).names;
   /** Min andel, Partnerns andel and Hela beloppet, by OWNER_NAME and PARTNER_NAME when set. */
-  protected readonly views = computed<{ view: OverviewView; label: string }[]>(() => [
-    { view: 'mine', label: partLabel(this.names(), 'owner') },
-    { view: 'partner', label: partLabel(this.names(), 'partner') },
-    { view: 'full', label: 'Hela beloppet' },
-  ]);
+  /** `short` is what a phone shows: just the name for the share views. */
+  protected readonly views = computed<{ view: OverviewView; label: string; short: string }[]>(
+    () => [
+      {
+        view: 'mine',
+        label: partLabel(this.names(), 'owner'),
+        short: this.names().owner,
+      },
+      {
+        view: 'partner',
+        label: partLabel(this.names(), 'partner'),
+        short: this.names().partner,
+      },
+      { view: 'full', label: 'Hela beloppet', short: 'Hela beloppet' },
+    ],
+  );
   /** Whose part the transaction lists show under shared amounts. */
   protected readonly partOf = computed(() =>
     this.view() === 'mine' ? 'owner' : this.view() === 'partner' ? 'partner' : null,
