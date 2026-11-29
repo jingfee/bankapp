@@ -15,8 +15,7 @@ import {
   type OverviewResponse,
   type OverviewView,
 } from '@bankapp/shared';
-import { transferText } from '../../balance-display';
-import { Names } from '../../names';
+import { TransferText } from '../../transfer-text/transfer-text';
 import { dayOf, monthOf, shiftMonth } from '../../dates';
 import { CategoryBar } from '../../category-bar/category-bar';
 import { MoneyPipe } from '../../formatting/money.pipe';
@@ -115,6 +114,8 @@ interface NetCard {
 interface SettlementRow {
   closed: boolean;
   amount: string;
+  /** The open period's balance, said as who transfers to whom. */
+  balance?: number;
   lines: string[];
   link: { path: string; params: Record<string, string> };
 }
@@ -160,6 +161,7 @@ function bars<T extends { id: number; name: string; total: number }>(
 @Component({
   selector: 'app-overview-page',
   imports: [
+    TransferText,
     ReadFailed,
     OfflineDisabled,
     ChartCard,
@@ -383,6 +385,12 @@ function bars<T extends { id: number; name: string; total: number }>(
                     >
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span class="eyebrow">Avräkning</span>
+                      @if (s.balance !== undefined) {
+                        <app-transfer-text
+                          class="text-sm leading-snug break-words"
+                          [balance]="s.balance"
+                        />
+                      }
                       @for (line of s.lines; track $index) {
                         <span
                           data-change
@@ -649,7 +657,6 @@ export class OverviewPage {
   private readonly accounts = inject(AccountsStore).accounts;
 
   private readonly settlementStore = inject(SettlementStore);
-  private readonly names = inject(Names).names;
   /** The card is a convenience, so a failure just leaves it out. */
   private readonly settlement = this.settlementStore.settlement;
 
@@ -961,7 +968,8 @@ export class OverviewPage {
     return {
       closed: false,
       amount: money.transform(Math.abs(balance)),
-      lines: [transferText(balance, this.names())],
+      balance,
+      lines: [],
       link: { path: '/delat', params: { manad: open.month } },
     };
   }

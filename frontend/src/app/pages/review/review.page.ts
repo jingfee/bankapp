@@ -14,7 +14,7 @@ import { TransactionCategoryBadge } from '../../category-icon/transaction-catego
 import { ShortDatePipe } from '../../formatting/short-date.pipe';
 import { MoneyPipe } from '../../formatting/money.pipe';
 import { Names } from '../../names';
-import { accountLabel } from '../../share-display';
+import { accountLabel, shareLabels } from '../../share-display';
 import { TransactionsStore } from '../../stores/transactions.store';
 import { similarUpdatedNote } from '../../similar-updated-note';
 import { Callout } from '../../callout/callout';
@@ -202,9 +202,18 @@ const COLLAPSE_MS = 450;
                               <span data-description class="truncate font-medium">{{
                                 t.description
                               }}</span>
-                              <span data-meta class="text-sm text-muted"
-                                >{{ t.date | shortDate }} · {{ accountLabel(t) }}</span
+                              <span
+                                class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted"
                               >
+                                <span data-meta
+                                  >{{ t.date | shortDate }} · {{ accountLabel(t) }}</span
+                                >
+                                @if (shareBadge(t); as label) {
+                                  <span data-share-badge class="pill pill-neutral">{{
+                                    label
+                                  }}</span>
+                                }
+                              </span>
                               @if (t.category; as c) {
                                 <span
                                   data-guess-tag
@@ -310,6 +319,11 @@ export class ReviewPage {
   private readonly names = inject(Names).names;
   protected accountLabel(transaction: Transaction): string {
     return accountLabel(transaction, this.names());
+  }
+  /** The share, as the transaction list shows it: left out when the owner bears it all. */
+  protected shareBadge(transaction: Transaction): string | null {
+    const option = transaction.share.option;
+    return option === 'me' ? null : shareLabels(this.names())[option];
   }
   protected readonly status = computed(() =>
     this.review.value() !== undefined ? 'ready' : this.review.failed() ? 'failed' : 'loading',

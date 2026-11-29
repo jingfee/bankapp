@@ -31,7 +31,7 @@ import { parseAmount } from '../../formatting/amount';
 import { MoneyPipe } from '../../formatting/money.pipe';
 import { SettlementStore } from '../../stores/settlement.store';
 import { SharesStore } from '../../stores/shares.store';
-import { transferText } from '../../balance-display';
+import { TransferText } from '../../transfer-text/transfer-text';
 import { isMonth, today, shiftMonth } from '../../dates';
 import { APP_LOCALE } from '../../formatting/locale';
 import { ShareControl } from '../../share-control/share-control';
@@ -64,6 +64,7 @@ interface SharedRow {
 @Component({
   selector: 'app-delat-page',
   imports: [
+    TransferText,
     ReadFailed,
     OfflineDisabled,
     ShortDatePipe,
@@ -131,7 +132,7 @@ interface SharedRow {
                 <div>
                   <p data-balance class="amount text-4xl">{{ balanceAmount() | money }}</p>
                   <p data-balance-direction class="mt-1 text-sm text-muted">
-                    {{ balanceDirection() }}{{ sinceText() }}
+                    <app-transfer-text [balance]="settlement().balance ?? 0" />{{ sinceText() }}
                   </p>
                 </div>
               }
@@ -795,9 +796,6 @@ export class DelatPage {
   }
 
   protected readonly balanceAmount = computed(() => Math.abs(this.settlement().balance ?? 0));
-  protected readonly balanceDirection = computed(() =>
-    transferText(this.settlement().balance ?? 0, this.names()),
-  );
   /** The latest settlement's or balance setting's date, as " · sedan avräkningen <date>". */
   protected readonly sinceText = computed(() => {
     const { periods, balanceSettings } = this.settlement();

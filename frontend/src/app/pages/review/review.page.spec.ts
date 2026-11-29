@@ -185,6 +185,23 @@ describe('ReviewPage', () => {
     );
   });
 
+  it('shows the share as the transaction list does, and none when the owner bears it all', async () => {
+    const { page } = await render({
+      count: 3,
+      transactions: [
+        transaction(3, { share: { option: 'half', percent: 50, source: 'subcategory' } }),
+        transaction(2, { share: { option: 'household', percent: 60, source: 'default' } }),
+        transaction(1),
+      ],
+    });
+    const badge = (id: number) =>
+      page.querySelector(`li[data-id="${id}"] [data-share-badge]`)?.textContent?.trim();
+
+    expect(badge(3)).toBe('50/50');
+    expect(badge(2)).toBe('Hushåll');
+    expect(badge(1)).toBeUndefined();
+  });
+
   it('says how many are left and how far along the visit is', async () => {
     const { fixture, page } = await render({
       count: 4,
