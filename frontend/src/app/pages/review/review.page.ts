@@ -5,6 +5,7 @@ import {
   type Category,
   type CategoryColour,
   type ReplacementSuggestion,
+  type ShareOption,
   type Transaction,
 } from '@bankapp/shared';
 import { CategoriesService } from '../../categories.service';
@@ -24,6 +25,8 @@ import { OfflineDisabled } from '../../offline/offline-disabled';
 import { Offline, saveFailureMessage } from '../../offline/offline.service';
 import { Page } from '../../page/page';
 import { Skeleton } from '../../skeleton/skeleton';
+import { ShareControl } from '../../share-control/share-control';
+import { SharesStore } from '../../stores/shares.store';
 
 /** Rows shown before Visa alla. */
 const VISIBLE_ROWS = 5;
@@ -46,6 +49,7 @@ const COLLAPSE_MS = 450;
     Empty,
     Skeleton,
     OfflineDisabled,
+    ShareControl,
   ],
   template: `
     <app-page width="narrow" title="Att granska" [fetchedAt]="fetchedAt()">
@@ -269,8 +273,30 @@ const COLLAPSE_MS = 450;
                                     : 'Välj kategori'
                               }}
                             </button>
+                            <button
+                              type="button"
+                              data-change-share
+                              appOfflineDisabled
+                              class="btn btn-secondary btn-sm max-sm:flex-1"
+                              [attr.aria-expanded]="sharing() === t.id"
+                              (click)="toggleShare(t)"
+                            >
+                              {{ sharing() === t.id ? 'Stäng' : 'Andel' }}
+                            </button>
                           </div>
                         </div>
+                        @if (sharing() === t.id) {
+                          <div data-share-picker class="mt-3">
+                            <app-share-control
+                              label="Andel"
+                              [value]="shareOf(t)"
+                              [disabled]="savingShare() !== null"
+                              [fullWidth]="true"
+                              [householdDisabled]="ratio() !== undefined && ratio()!.length === 0"
+                              (changed)="saveShare(t, $event)"
+                            />
+                          </div>
+                        }
                         @if (picking() === t.id) {
                           <div class="mt-3">
                             @if (categories(); as list) {
@@ -322,8 +348,12 @@ export class ReviewPage {
   }
   /** The share, as the transaction list shows it: left out when the owner bears it all. */
   protected shareBadge(transaction: Transaction): string | null {
-    const option = transaction.share.option;
+    const option = this.shareOf(transaction);
     return option === 'me' ? null : shareLabels(this.names())[option];
+  }
+  /** The share chosen here this visit, until the refreshed review shows it; else the row's own. */
+  protected shareOf(transaction: Transaction): ShareOption {
+    return this.savedShares().get(transaction.id) ?? transaction.share.option;
   }
   protected readonly status = computed(() =>
     this.review.value() !== undefined ? 'ready' : this.review.failed() ? 'failed' : 'loading',
@@ -350,6 +380,15 @@ export class ReviewPage {
   });
   protected readonly deciding = signal<number | null>(null);
   protected readonly picking = signal<number | null>(null);
+  /** The row whose share picker is open. */
+  protected readonly sharing = signal<number | null>(null);
+  protected readonly savingShare = signal<number | null>(null);
+  /** Shares chosen here this visit, shown at once; the review read catches up on its own. */
+  private readonly savedShares = signal<ReadonlyMap<number, ShareOption>>(new Map());
+  private readonly sharesStore = inject(SharesStore);
+  /** The household ratio, followed once a share picker has opened: Hushåll needs one. */
+  protected readonly ratio = this.sharesStore.householdRatio;
+  private followingShares = false;
   protected readonly saving = signal<number | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly similarNote = signal<string | null>(null);
@@ -428,10 +467,17 @@ export class ReviewPage {
   }
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.timers.forEach(clearTimeout));
+    inject(DestroyRef).onDestroy(() => {
+      this.timers.forEach(clearTimeout);
+      if (this.followingShares) this.sharesStore.deactivate();
+    });
     // A picker left open when the app goes offline closes: a change cannot be made from it.
     effect(() => {
-      if (this.offline.isOffline()) untracked(() => this.picking.set(null));
+      if (this.offline.isOffline())
+        untracked(() => {
+          this.picking.set(null);
+          this.sharing.set(null);
+        });
     });
     effect(() => {
       const value = this.review.value();
@@ -463,6 +509,7 @@ export class ReviewPage {
 
   protected togglePicker(transaction: Transaction): void {
     this.error.set(null);
+    this.sharing.set(null);
     this.picking.update((open) => (open === transaction.id ? null : transaction.id));
     if (this.picking() === null || this.categories() !== null || this.loadingCategories) return;
     this.loadingCategories = true;
@@ -475,6 +522,41 @@ export class ReviewPage {
         this.picking.set(null);
         this.error.set('Kategorierna kunde inte hämtas. Försök igen senare.');
         this.loadingCategories = false;
+      },
+    });
+  }
+
+  /** Opens or closes the row's share picker; only one picker is open at a time. */
+  protected toggleShare(transaction: Transaction): void {
+    this.error.set(null);
+    this.picking.set(null);
+    this.sharing.update((open) => (open === transaction.id ? null : transaction.id));
+    if (this.sharing() !== null && !this.followingShares) {
+      this.followingShares = true;
+      this.sharesStore.activate();
+    }
+  }
+
+  /** Sets the transaction's own share; the row stays, as its category is still to be confirmed. */
+  protected saveShare(transaction: Transaction, share: ShareOption): void {
+    if (this.savingShare() !== null) return;
+    if (share === this.shareOf(transaction)) {
+      this.sharing.set(null);
+      return;
+    }
+    this.savingShare.set(transaction.id);
+    this.error.set(null);
+    this.store.setShare(transaction.id, share).subscribe({
+      next: (updated) => {
+        this.savedShares.update((shares) =>
+          new Map(shares).set(transaction.id, updated.share.option),
+        );
+        if (this.sharing() === transaction.id) this.sharing.set(null);
+        this.savingShare.set(null);
+      },
+      error: (error: unknown) => {
+        this.error.set(saveFailureMessage(error, 'Andelen kunde inte sparas. Försök igen.'));
+        this.savingShare.set(null);
       },
     });
   }
