@@ -701,6 +701,12 @@ describe('OverviewPage', () => {
       });
     const toggle = (page: HTMLElement, view: string) =>
       page.querySelector<HTMLButtonElement>(`[data-view-toggle] [data-view="${view}"]`);
+    /** The label from tablet width up. */
+    const label = (page: HTMLElement, view: string) =>
+      text(toggle(page, view)?.querySelector('[data-label]') ?? null);
+    /** The label a phone shows. */
+    const short = (page: HTMLElement, view: string) =>
+      text(toggle(page, view)?.querySelector('[data-short-label]') ?? null);
 
     it('defaults to Min andel and asks the store for it', async () => {
       const { page } = await render();
@@ -709,9 +715,9 @@ describe('OverviewPage', () => {
       expect(toggle(page, 'mine')?.getAttribute('aria-pressed')).toBe('true');
       expect(toggle(page, 'partner')?.getAttribute('aria-pressed')).toBe('false');
       expect(toggle(page, 'full')?.getAttribute('aria-pressed')).toBe('false');
-      expect(text(toggle(page, 'mine'))).toBe('Kims andel');
-      expect(text(toggle(page, 'partner'))).toBe('Robins andel');
-      expect(text(toggle(page, 'full'))).toBe('Hela beloppet');
+      expect(label(page, 'mine')).toBe('Kims andel');
+      expect(label(page, 'partner')).toBe('Robins andel');
+      expect(label(page, 'full')).toBe('Hela beloppet');
     });
 
     it('names the views Min andel and Partnerns andel when no names are set', async () => {
@@ -720,8 +726,20 @@ describe('OverviewPage', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(text(toggle(page, 'mine'))).toBe('Min andel');
-      expect(text(toggle(page, 'partner'))).toBe('Partnerns andel');
+      expect(label(page, 'mine')).toBe('Min andel');
+      expect(label(page, 'partner')).toBe('Partnerns andel');
+      expect(short(page, 'mine')).toBe('Jag');
+      expect(short(page, 'partner')).toBe('Partner');
+    });
+
+    it('shows just the names on a phone, where the full labels do not fit, and names each view in full for screen readers', async () => {
+      const { page } = await render();
+
+      expect(short(page, 'mine')).toBe('Kim');
+      expect(short(page, 'partner')).toBe('Robin');
+      expect(short(page, 'full')).toBe('Hela beloppet');
+      expect(toggle(page, 'mine')?.getAttribute('aria-label')).toBe('Kims andel');
+      expect(toggle(page, 'partner')?.getAttribute('aria-label')).toBe('Robins andel');
     });
 
     it('asks the store for Partnerns andel when it is chosen', async () => {
