@@ -1,17 +1,17 @@
-import { transferText } from './balance-display';
+import { transferParties } from './balance-display';
 
-describe('the balance text', () => {
+describe('who transfers the balance', () => {
   const names = { owner: 'Kim', partner: 'Robin' };
 
   it.each([
-    [120, 'Att överföra: Robin → Kim'],
-    [-0.01, 'Att överföra: Kim → Robin'],
-    [0, 'Ni är kvitt'],
+    [120, { from: 'Robin', to: 'Kim' }],
+    [-0.01, { from: 'Kim', to: 'Robin' }],
+    [0, null],
   ])('says who transfers to whom for %d', (balance, expected) => {
-    expect(transferText(balance, names)).toBe(expected);
+    expect(transferParties(balance, names)).toEqual(expected);
   });
 
   it('falls back to Partner and Jag without names', () => {
-    expect(transferText(50)).toBe('Att överföra: Partner → Jag');
+    expect(transferParties(50)).toEqual({ from: 'Partner', to: 'Jag' });
   });
 });

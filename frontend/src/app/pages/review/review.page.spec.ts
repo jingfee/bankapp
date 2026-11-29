@@ -13,19 +13,24 @@ import { CategoriesService } from '../../categories.service';
 import { Offline } from '../../offline/offline.service';
 import { TransactionsStore } from '../../stores/transactions.store';
 import { FakeTransactionsStore } from '../../stores/transactions.store.fake';
+import { SharesStore } from '../../stores/shares.store';
+import { FakeSharesStore } from '../../stores/shares.store.fake';
 import { ReviewPage } from './review.page';
 
 describe('ReviewPage', () => {
   let store: FakeTransactionsStore;
+  let shares: FakeSharesStore;
   const isOffline = signal(false);
 
   beforeEach(() => {
     isOffline.set(false);
     store = new FakeTransactionsStore();
+    shares = new FakeSharesStore();
     TestBed.configureTestingModule({
       imports: [ReviewPage],
       providers: [
         { provide: TransactionsStore, useValue: store },
+        { provide: SharesStore, useValue: shares },
         { provide: CategoriesService, useValue: { list: () => of(categories) } },
         { provide: Offline, useValue: { isOffline: isOffline.asReadonly() } },
         provideRouter([]),
@@ -183,6 +188,80 @@ describe('ReviewPage', () => {
     expect(page.querySelector('li[data-id="1"] [data-change]')?.textContent?.trim()).toBe(
       'Välj kategori',
     );
+  });
+
+  it('shows the share as the transaction list does, and none when the owner bears it all', async () => {
+    const { page } = await render({
+      count: 3,
+      transactions: [
+        transaction(3, { share: { option: 'half', percent: 50, source: 'subcategory' } }),
+        transaction(2, { share: { option: 'household', percent: 60, source: 'default' } }),
+        transaction(1),
+      ],
+    });
+    const badge = (id: number) =>
+      page.querySelector(`li[data-id="${id}"] [data-share-badge]`)?.textContent?.trim();
+
+    expect(badge(3)).toBe('50/50');
+    expect(badge(2)).toBe('Hushåll');
+    expect(badge(1)).toBeUndefined();
+  });
+
+  describe('changing the share', () => {
+    const row = (page: HTMLElement, id: number) =>
+      page.querySelector(`li[data-id="${id}"]`) as HTMLElement;
+    const pressed = (page: HTMLElement, id: number) =>
+      row(page, id).querySelector('[data-share][aria-pressed="true"]')?.getAttribute('data-share');
+
+    it("opens the share picker inline, on the row's share, and closes the category picker", async () => {
+      const { fixture, page } = await render({
+        count: 1,
+        transactions: [transaction(1, { category: guess })],
+      });
+      (row(page, 1).querySelector('[data-change]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      (row(page, 1).querySelector('[data-change-share]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(row(page, 1).querySelector('app-category-tiles')).toBeNull();
+      expect(row(page, 1).querySelector('[data-share-picker]')).not.toBeNull();
+      expect(pressed(page, 1)).toBe('me');
+      expect(row(page, 1).querySelector('[data-change-share]')?.textContent?.trim()).toBe('Stäng');
+      expect(shares.calls.filter((c) => c.method === 'activate')).toHaveLength(1);
+    });
+
+    it('saves the share, shows it at once, and keeps the row to be confirmed', async () => {
+      const { fixture, page } = await render({ count: 1, transactions: [transaction(1)] });
+      store.responses['setShare'] = {
+        ...transaction(1),
+        share: { option: 'half', percent: 50, source: 'transaction' },
+      };
+      (row(page, 1).querySelector('[data-change-share]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      (row(page, 1).querySelector('[data-share="half"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(calls('setShare')).toEqual([{ method: 'setShare', args: [1, 'half'] }]);
+      expect(row(page, 1).querySelector('[data-share-badge]')?.textContent?.trim()).toBe('50/50');
+      expect(row(page, 1).querySelector('[data-share-picker]')).toBeNull();
+      expect(ids(page)).toEqual(['1']);
+    });
+
+    it('keeps the picker open and says so when saving fails', async () => {
+      const { fixture, page } = await render({ count: 1, transactions: [transaction(1)] });
+      store.failures['setShare'] = new HttpErrorResponse({ status: 500 });
+      (row(page, 1).querySelector('[data-change-share]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      (row(page, 1).querySelector('[data-share="partner"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      expect(page.textContent).toContain('Andelen kunde inte sparas. Försök igen.');
+      expect(row(page, 1).querySelector('[data-share-picker]')).not.toBeNull();
+      expect(row(page, 1).querySelector('[data-share-badge]')).toBeNull();
+    });
   });
 
   it('says how many are left and how far along the visit is', async () => {
