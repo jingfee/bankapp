@@ -277,7 +277,7 @@ describe('shares', () => {
       const refund = store(1, 200, '2026-11-12');
       await api(app)
         .put(`/api/transactions/${refund}/offset`)
-        .send({ purchaseId: purchase })
+        .send({ offsets: [{ purchaseId: purchase, amount: 200 }] })
         .expect(200);
       await setOwn(refund, 'partner').expect(409);
       await setOwn(refund, null).expect(409);
@@ -375,14 +375,11 @@ describe('shares', () => {
 
       await api(app)
         .put(`/api/transactions/${refund}/offset`)
-        .send({ purchaseId: purchase })
+        .send({ offsets: [{ purchaseId: purchase, amount: 200 }] })
         .expect(200);
       expect(await share(refund)).toEqual({ option: 'half', percent: 50, source: 'purchase' });
 
-      await api(app)
-        .put(`/api/transactions/${refund}/offset`)
-        .send({ purchaseId: null })
-        .expect(200);
+      await api(app).put(`/api/transactions/${refund}/offset`).send({ offsets: [] }).expect(200);
       expect(await share(refund)).toEqual({ option: 'me', percent: 100, source: 'default' });
     });
 
@@ -396,9 +393,40 @@ describe('shares', () => {
       const refund = store(1, 200, '2026-11-20');
       await api(app)
         .put(`/api/transactions/${refund}/offset`)
-        .send({ purchaseId: purchase })
+        .send({ offsets: [{ purchaseId: purchase, amount: 200 }] })
         .expect(200);
       expect(await share(refund)).toEqual({ option: 'household', percent: 60, source: 'purchase' });
+    });
+
+    it('counts each offset amount with its own purchase’s share, rounding the owner’s part per amount', async () => {
+      await setAccountShare(2, 'half').expect(200);
+      const shared = store(2, -100.05, '2026-11-01');
+      const own = store(1, -50, '2026-11-02');
+      const refund = store(1, 150.05, '2026-11-12');
+      await api(app)
+        .post('/api/settlement/balance-settings')
+        .send({ amount: 0, asOf: '2026-11-01' })
+        .expect(201);
+
+      await api(app)
+        .put(`/api/transactions/${refund}/offset`)
+        .send({
+          offsets: [
+            { purchaseId: shared, amount: 100.05 },
+            { purchaseId: own, amount: 50 },
+          ],
+        })
+        .expect(200);
+
+      const details = (await api(app).get(`/api/transactions/${refund}`).expect(200))
+        .body as TransactionDetails;
+      // 50.03 (half of 100.05, rounded) + 50; the share shown is the larger amount's.
+      expect(details.ownerPart).toBe(100.03);
+      expect(details.share).toEqual({ option: 'half', percent: 50, source: 'purchase' });
+      // The partner pays back their half of the shared purchase, so nothing is left to settle.
+      expect(
+        ((await api(app).get('/api/settlement').expect(200)).body as { balance: number }).balance,
+      ).toBe(0);
     });
 
     it('is shown on the purchase’s page and in the list', async () => {
@@ -407,7 +435,7 @@ describe('shares', () => {
       const refund = store(1, 50, '2026-11-12');
       await api(app)
         .put(`/api/transactions/${refund}/offset`)
-        .send({ purchaseId: purchase })
+        .send({ offsets: [{ purchaseId: purchase, amount: 50 }] })
         .expect(200);
       const list = (await api(app).get('/api/transactions').expect(200))
         .body as TransactionsResponse;

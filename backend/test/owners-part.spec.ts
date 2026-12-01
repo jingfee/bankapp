@@ -135,7 +135,7 @@ describe('the owner’s part of a transaction', () => {
     const refund = store(10.05, '2026-11-05');
     await api(app)
       .put(`/api/transactions/${refund}/offset`)
-      .send({ purchaseId: purchase })
+      .send({ offsets: [{ purchaseId: purchase, amount: 10.05 }] })
       .expect(200);
     const parts = [(await listed(purchase)).ownerPart, (await listed(refund)).ownerPart];
     expect(parts[0]! + parts[1]!).toBe(0);
@@ -189,7 +189,7 @@ describe('the owner’s part of a transaction', () => {
       const refund = store(10.05, '2026-11-05');
       await api(app)
         .put(`/api/transactions/${refund}/offset`)
-        .send({ purchaseId: purchase })
+        .send({ offsets: [{ purchaseId: purchase, amount: 10.05 }] })
         .expect(200);
       expect((await balance()).balance).toBe(0);
     });

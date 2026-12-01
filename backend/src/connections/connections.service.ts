@@ -13,12 +13,14 @@ import {
   balances,
   banks,
   connections,
+  offsetAmounts,
   replaceRejections,
   syncAccountResults,
   transactions,
 } from '../db/schema';
 import { BankNotRemoved, InvalidInput, NoSuchConnection } from '../domain-errors';
 import { Savings } from '../savings/savings';
+import { OffsetEnding } from '../categories/guessing/offset-ending';
 import {
   EnableBankingClient,
   type EnableBankingSession,
@@ -42,6 +44,7 @@ export class ConnectionsService {
     private readonly enableBanking: EnableBankingClient,
     private readonly sync: SyncService,
     private readonly savings: Savings,
+    private readonly ending: OffsetEnding,
   ) {}
 
   /** Starts a BankID login for the bank and returns the URL to send the owner to. */
@@ -263,7 +266,7 @@ export class ConnectionsService {
   /**
    * Erases a removed bank and everything it brought in (ADR 0013): its connection, accounts,
    * transactions, balances and what hangs on them, in one database transaction. Refunds offset
-   * against its purchases keep their category but lose the link, and manual transactions its
+   * against its purchases end their whole offset (`OffsetEnding`), and manual transactions its
    * transactions replaced come back by themselves. A savings account that continued as a manual
    * one is not part of the bank and stays.
    */
@@ -287,10 +290,13 @@ export class ConnectionsService {
           .select({ id: transactions.id })
           .from(transactions)
           .where(inArray(transactions.accountId, accountIds));
-        tx.update(transactions)
-          .set({ offsetsTransactionId: null })
-          .where(inArray(transactions.offsetsTransactionId, own))
-          .run();
+        // Refunds offset against its purchases end their whole offset (ADR 0019); its own
+        // refunds' offset amounts go with them.
+        this.ending.endForPurchases(
+          tx,
+          own.all().map((row) => row.id),
+        );
+        tx.delete(offsetAmounts).where(inArray(offsetAmounts.refundId, own)).run();
         tx.update(transactions)
           .set({ replacesTransactionId: null })
           .where(inArray(transactions.replacesTransactionId, own))

@@ -10,7 +10,7 @@ import { DATABASE } from '../src/db/database.module';
 import type { AppDatabase } from '../src/db/database';
 import { accounts, connections, transactions } from '../src/db/schema';
 import { createApp } from '../src/app';
-import { FakeEnableBankingClient, testConfig, api } from './support';
+import { FakeEnableBankingClient, testConfig, api, storeOffset } from './support';
 
 describe('categorising a transaction by hand', () => {
   let app: INestApplication;
@@ -168,7 +168,8 @@ describe('categorising a transaction by hand', () => {
       const livsmedel = await subcategoryId('Livsmedel', 'Mat & Dryck');
       add(2, 'ICA Nara Hornstull');
       add(3, 'Spotify');
-      add(4, 'Refund', { offsetsTransactionId: 1 });
+      add(4, 'Refund', { amount: 100 });
+      storeOffset(db, 4, 1, 100);
 
       const response = await put({ subcategoryId: livsmedel }).expect(200);
 
@@ -184,7 +185,8 @@ describe('categorising a transaction by hand', () => {
     it('reports refunds that become unconfirmed when the purchase loses its category', async () => {
       const livsmedel = await subcategoryId('Livsmedel', 'Mat & Dryck');
       await put({ subcategoryId: livsmedel }).expect(200);
-      add(4, 'Refund', { offsetsTransactionId: 1 });
+      add(4, 'Refund', { amount: 100 });
+      storeOffset(db, 2, 1, 100);
       await put({ subcategoryId: livsmedel }).expect(200);
 
       const response = await put({ subcategoryId: null }).expect(200);

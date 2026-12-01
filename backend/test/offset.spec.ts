@@ -5,7 +5,7 @@ import { accounts, connections, transactions } from '../src/db/schema';
 import { NoSuchPurchase, NoSuchTransaction, NotLinkable } from '../src/domain-errors';
 import { Offset } from '../src/transactions/offset';
 import { createApp } from '../src/app';
-import { FakeEnableBankingClient, testConfig } from './support';
+import { FakeEnableBankingClient, testConfig, storeOffset } from './support';
 
 describe('the offset module', () => {
   let app: INestApplication;
@@ -61,25 +61,28 @@ describe('the offset module', () => {
       .returning({ id: transactions.id })
       .get().id;
 
+  const full = (purchaseId: number, amount = 100) => [{ purchaseId, amount }];
+
   it('can link every purchase it offers as a candidate', () => {
     const refund = store(100, 'Zalando', { date: '2026-12-10' });
-    const earlier = store(-100, 'Zalando');
+    store(-100, 'Zalando');
     store(-250, 'Zalando kläder');
     store(-100, 'Pending Zalando', { status: 'pending' });
     store(-100, 'Zalando in euro', { currency: 'EUR' });
-    store(-100, 'Zalando refunded', { offsetsTransactionId: earlier });
+    const offsetAlready = store(-100, 'Zalando offset already');
+    storeOffset(db, store(100, 'Other refund'), offsetAlready);
     store(-100, 'Zalando later', { date: '2026-12-20' });
 
     const candidates = offset.candidates(refund).transactions;
     expect(candidates.map((t) => t.description)).toEqual(['Zalando', 'Zalando kläder']);
     for (const candidate of candidates) {
-      expect(() => offset.link(refund, candidate.id)).not.toThrow();
+      expect(() => offset.link(refund, full(candidate.id))).not.toThrow();
     }
     // A search offers only what can be linked as well.
     const found = offset.candidates(refund, 'zalando').transactions;
     expect(found.length).toBeGreaterThan(0);
     for (const candidate of found) {
-      expect(() => offset.link(refund, candidate.id)).not.toThrow();
+      expect(() => offset.link(refund, full(candidate.id))).not.toThrow();
     }
   });
 
@@ -88,21 +91,20 @@ describe('the offset module', () => {
     store(-100, 'Zalando');
     expect(offset.candidates(refund).transactions).toEqual([]);
     expect(offset.candidates(refund, 'zalando').transactions).toEqual([]);
-    expect(() => offset.link(refund, 2)).toThrow(NotLinkable);
+    expect(() => offset.link(refund, full(2))).toThrow(NotLinkable);
   });
 
-  it('offers no candidate to a transaction that is itself a purchase with refunds', () => {
+  it('offers no candidate to money out', () => {
     const purchase = store(-100, 'Zalando');
-    store(60, 'Zalando refund', { offsetsTransactionId: purchase });
     store(-50, 'Other');
     expect(offset.candidates(purchase).transactions).toEqual([]);
-    expect(offset.candidates(1, 'other').transactions).toEqual([]);
+    expect(offset.candidates(purchase, 'other').transactions).toEqual([]);
   });
 
   it('rejects what does not exist', () => {
     const refund = store(100, 'Zalando');
-    expect(() => offset.link(999, null)).toThrow(NoSuchTransaction);
-    expect(() => offset.link(refund, 999)).toThrow(NoSuchPurchase);
+    expect(() => offset.link(999, [])).toThrow(NoSuchTransaction);
+    expect(() => offset.link(refund, full(999))).toThrow(NoSuchPurchase);
     expect(() => offset.candidates(999)).toThrow(NoSuchTransaction);
   });
 });

@@ -1,8 +1,10 @@
 import type { Money, OffsetTransaction, TransactionDetails } from '@bankapp/shared';
 import { desc, eq } from 'drizzle-orm';
 import type { AppDatabase } from '../db/database';
-import { transactions } from '../db/schema';
-import { queryTransactions } from '../transactions/query';
+import { offsetAmounts, transactions } from '../db/schema';
+import { loadOffsetParts } from '../transactions/offset-amounts';
+import { roundOre } from '../transactions/owners-part';
+import { categoryOf, queryTransactions } from '../transactions/query';
 
 type Details = Pick<
   TransactionDetails,
@@ -83,16 +85,15 @@ export function loadTransactionDetails(
   const listed = queryTransactions(db, { where: eq(transactions.id, id), limit: 1 })[0];
   if (listed === undefined) return null;
   const row = db.select().from(transactions).where(eq(transactions.id, id)).get()!;
-  const purchaseRow =
-    row.offsetsTransactionId === null
-      ? undefined
-      : db.select().from(transactions).where(eq(transactions.id, row.offsetsTransactionId)).get();
-  const linked = db
-    .select()
-    .from(transactions)
-    .where(eq(transactions.offsetsTransactionId, row.id))
+  const offsets = loadOffsetParts(db, [id]).get(id) ?? [];
+  const refunds = db
+    .select({ refund: transactions, amount: offsetAmounts.amount })
+    .from(offsetAmounts)
+    .innerJoin(transactions, eq(offsetAmounts.refundId, transactions.id))
+    .where(eq(offsetAmounts.purchaseId, row.id))
     .orderBy(desc(transactions.date), desc(transactions.id))
     .all();
+  const money = (amount: number): Money => ({ amount, currency: row.currency });
   return {
     id: listed.id,
     status: listed.status,
@@ -106,17 +107,19 @@ export function loadTransactionDetails(
     transactionDate: row.transactionDate,
     bookingDate: row.bookingDate,
     ...parseTransactionDetails(row.raw, row.amount),
-    offsets: purchaseRow === undefined ? null : toOffsetTransaction(purchaseRow),
-    refunds: linked.map(toOffsetTransaction),
+    offsets: offsets.map(({ purchase, amount }) => ({
+      purchase: toOffsetTransaction(purchase),
+      amount: money(amount),
+      category: categoryOf(db, purchase.id),
+    })),
+    refunds: refunds.map(({ refund, amount }) => ({
+      refund: toOffsetTransaction(refund),
+      amount: money(amount),
+    })),
     netAmount:
-      linked.length === 0
+      refunds.length === 0
         ? null
-        : {
-            amount:
-              Math.round((row.amount + linked.reduce((sum, r) => sum + r.amount, 0)) * 100) / 100 +
-              0,
-            currency: row.currency,
-          },
+        : money(roundOre(row.amount + refunds.reduce((sum, r) => sum + r.amount, 0))),
     raw: row.raw,
   };
 }

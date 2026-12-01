@@ -8,6 +8,7 @@ import {
   UnknownSubcategory,
 } from '../src/domain-errors';
 import { ManualTransactions } from '../src/transactions/manual-transactions';
+import { storedOffsets, storeOffset } from './support';
 import { moduleApp } from './transaction-modules';
 
 describe('the manual transactions module', () => {
@@ -54,26 +55,22 @@ describe('the manual transactions module', () => {
 
   it('edits only manual transactions and unlinks refunds when the direction changes', () => {
     const { id } = manual.add(valid());
-    const refund = ctx.store(20, 'Refund', { offsetsTransactionId: id });
+    const refund = ctx.store(20, 'Refund');
+    storeOffset(ctx.db, refund, id);
     const edited = manual.edit(id, { ...valid(), amount: 30, subcategoryId: ctx.otherSubcategory });
     expect(edited.amount.amount).toBe(30);
-    expect(
-      ctx.db.select().from(transactions).where(eq(transactions.id, refund)).get()
-        ?.offsetsTransactionId,
-    ).toBeNull();
+    expect(storedOffsets(ctx.db, refund)).toEqual([]);
     expect(() => manual.edit(ctx.store(-1, 'Bank'), valid())).toThrow(NotManual);
     expect(() => manual.edit(999, valid())).toThrow(NoSuchTransaction);
   });
 
   it('deletes only manual transactions, leaving refunds ordinary', () => {
     const { id } = manual.add(valid());
-    const refund = ctx.store(20, 'Refund', { offsetsTransactionId: id });
+    const refund = ctx.store(20, 'Refund');
+    storeOffset(ctx.db, refund, id);
     manual.delete(id);
     expect(ctx.db.select().from(transactions).where(eq(transactions.id, id)).get()).toBeUndefined();
-    expect(
-      ctx.db.select().from(transactions).where(eq(transactions.id, refund)).get()
-        ?.offsetsTransactionId,
-    ).toBeNull();
+    expect(storedOffsets(ctx.db, refund)).toEqual([]);
     expect(() => manual.delete(ctx.store(-1, 'Bank'))).toThrow(NotManual);
     expect(() => manual.delete(id)).toThrow(NoSuchTransaction);
   });

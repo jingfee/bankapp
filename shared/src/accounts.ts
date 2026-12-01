@@ -109,6 +109,11 @@ export interface Transaction {
   ownerPart: number;
   /** Who paid it; always the owner for a bank transaction (ADR 0009). */
   paidBy: PaidBy;
+  /**
+   * How many purchases this refund is offset against (kvittad); 0 when it is not. A refund
+   * offset against several has no category of its own and shows as _Flera kategorier_ (ADR 0019).
+   */
+  offsetCount: number;
 }
 
 /** Who paid a manual transaction: the owner (_Jag_) or the partner (_Partner_). */
@@ -207,18 +212,54 @@ export interface OffsetTransaction {
   date: string;
 }
 
-/** Request body of `PUT /api/transactions/:id/offset`; null removes the link. */
-export interface SetTransactionOffsetRequest {
-  purchaseId: number | null;
+/** An offset amount (kvittat belopp) of a refund: the part offset against one purchase (ADR 0019). */
+export interface OffsetAmount {
+  purchase: OffsetTransaction;
+  /** Positive, like the refund. */
+  amount: Money;
+  /** The purchase's category, which this part takes; null while the purchase has none. */
+  category: TransactionCategory | null;
+}
+
+/** A refund offset against a purchase, with how much of it is offset against that purchase. */
+export interface PurchaseRefund {
+  refund: OffsetTransaction;
+  /** The offset amount against this purchase; positive. */
+  amount: Money;
+}
+
+/** One offset amount to save: the purchase and how much of the refund it takes, in kronor. */
+export interface OffsetAmountRequest {
+  purchaseId: number;
+  amount: number;
 }
 
 /**
+ * Request body of `PUT /api/transactions/:id/offset`: the refund's offset amounts, replacing
+ * any it has. They must add up to the refund's full amount; an empty list removes the offset.
+ */
+export interface SetTransactionOffsetRequest {
+  offsets: OffsetAmountRequest[];
+}
+
+/** A purchase a refund can be offset against, with what of it is left to offset. */
+export type OffsetCandidate = Transaction & {
+  /**
+   * The most this refund can offset against it, in kronor (positive): the purchase's amount less
+   * what other refunds offset against it, or this refund's current offset amount if larger.
+   */
+  remaining: number;
+};
+
+/**
  * Response body of `GET /api/transactions/:id/offset-candidates`: purchases a money-in
- * transaction could be offset against. Without a search text they are the likely ones, best
- * match first; with one, any purchase whose description contains it, newest first.
+ * transaction could be offset against. The purchases it is offset against now come first.
+ * Without a search text the others are those from the 90 days before the refund with something
+ * left to offset, one matching the refund's amount first, then closest in date; with one, any
+ * such purchase whose description contains it, newest first.
  */
 export interface OffsetCandidatesResponse {
-  transactions: Transaction[];
+  transactions: OffsetCandidate[];
 }
 
 /** A transaction in full, for its own page. Fields the bank did not send are null or empty. */
@@ -251,11 +292,11 @@ export interface TransactionDetails {
   remittanceInformation: string[];
   referenceNumber: string | null;
   note: string | null;
-  /** The purchase this refund is offset against (kvittad), or null. */
-  offsets: OffsetTransaction | null;
+  /** The purchases this refund is offset against (kvittad), each with its offset amount, oldest first; empty when it is not. */
+  offsets: OffsetAmount[];
   /** The refunds offset against this purchase, newest first; empty for anything else. */
-  refunds: OffsetTransaction[];
-  /** The purchase's amount with its refunds added; null when it has no refunds. */
+  refunds: PurchaseRefund[];
+  /** The purchase's amount with its refunds' offset amounts added; null when it has no refunds. */
   netAmount: Money | null;
   /** The transaction as the bank returned it, as stored (JSON). */
   raw: string;

@@ -16,7 +16,10 @@ import { roundOre } from '../transactions/owners-part';
 import { queryTransactions, toListed } from '../transactions/query';
 import { WELL_KNOWN_SUBCATEGORIES } from '../well-known-subcategories';
 
-/** The ledger filter for `month`: a kvittad refund counts in its purchase's month, else a transaction in its own. */
+/**
+ * The ledger filter for `month`, read by offset amount: each offset amount of a kvittad refund
+ * counts in its purchase's month, under its subcategory (ADR 0006, 0019); else a transaction in its own.
+ */
 function countedIn(month: string) {
   return {
     countIn: 'purchase-month',
@@ -75,23 +78,29 @@ export class OverviewService {
     );
   }
 
-  /** The transactions of one subcategory in `month`, newest first. */
+  /**
+   * The transactions of one subcategory in `month`, newest first. A kvittad refund is listed at
+   * its offset amount against the subcategory's purchases only.
+   */
   listForSubcategory(month: string, subcategoryId: number): OverviewTransactionsResponse {
     return {
       transactions: queryTransactions(this.db, {
         ...countedIn(month),
-        where: eq(transactions.subcategoryId, subcategoryId),
+        where: eq(subcategories.id, subcategoryId),
         orderBy: [desc(transactions.date), desc(transactions.id)],
       }).map(toListed),
     };
   }
 
-  /** Every categorised transaction in `month`, newest first: each subcategory's drill-down at once. */
+  /**
+   * Every categorised transaction in `month`, newest first: each subcategory's drill-down at once.
+   * A refund offset against several purchases is listed once per offset amount.
+   */
   listForMonth(month: string): OverviewTransactionsResponse {
     return {
       transactions: queryTransactions(this.db, {
         ...countedIn(month),
-        where: isNotNull(transactions.subcategoryId),
+        where: isNotNull(subcategories.id),
         orderBy: [desc(transactions.date), desc(transactions.id)],
       }).map(toListed),
     };

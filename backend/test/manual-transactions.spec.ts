@@ -321,7 +321,7 @@ describe('manual transactions', () => {
     const refund = await create({ amount: 100, description: 'Retur', share: null });
     await api(app)
       .put(`/api/transactions/${refund.id}/offset`)
-      .send({ purchaseId: purchase.id })
+      .send({ offsets: [{ purchaseId: purchase.id, amount: 100 }] })
       .expect(200);
     await api(app)
       .put(`/api/transactions/${purchase.id}`)
@@ -329,7 +329,7 @@ describe('manual transactions', () => {
       .expect(200);
     const details = (await api(app).get(`/api/transactions/${refund.id}`).expect(200))
       .body as TransactionDetails;
-    expect(details.offsets).toBeNull();
+    expect(details.offsets).toEqual([]);
   });
 
   it('deleting a purchase unlinks the refunds offset against it', async () => {
@@ -337,11 +337,39 @@ describe('manual transactions', () => {
     const refund = await create({ amount: 100, description: 'Retur', share: null });
     await api(app)
       .put(`/api/transactions/${refund.id}/offset`)
-      .send({ purchaseId: purchase.id })
+      .send({ offsets: [{ purchaseId: purchase.id, amount: 100 }] })
       .expect(200);
     await api(app).delete(`/api/transactions/${purchase.id}`).expect(204);
     const details = (await api(app).get(`/api/transactions/${refund.id}`).expect(200))
       .body as TransactionDetails;
-    expect(details.offsets).toBeNull();
+    expect(details.offsets).toEqual([]);
+  });
+
+  it('deleting one of several purchases ends the whole offset and returns the refund to review', async () => {
+    const hotel = await create({ amount: -300, description: 'Hotell', share: null });
+    const taxi = await create({ amount: -200, description: 'Taxi', share: null });
+    const refund = await create({ amount: 500, description: 'Utlägg', share: null });
+    await api(app)
+      .put(`/api/transactions/${refund.id}/offset`)
+      .send({
+        offsets: [
+          { purchaseId: hotel.id, amount: 300 },
+          { purchaseId: taxi.id, amount: 200 },
+        ],
+      })
+      .expect(200);
+
+    await api(app).delete(`/api/transactions/${hotel.id}`).expect(204);
+
+    const details = (await api(app).get(`/api/transactions/${refund.id}`).expect(200))
+      .body as TransactionDetails;
+    expect(details.offsets).toEqual([]);
+    expect((await api(app).get(`/api/transactions/${taxi.id}`).expect(200)).body.refunds).toEqual(
+      [],
+    );
+    const review = (await api(app).get('/api/transactions/review').expect(200)).body as {
+      transactions: { id: number }[];
+    };
+    expect(review.transactions.map((t) => t.id)).toContain(refund.id);
   });
 });

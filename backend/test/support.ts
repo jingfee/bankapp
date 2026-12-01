@@ -6,7 +6,10 @@ import request from 'supertest';
 import { hashPassword } from '../src/auth/password-hash';
 import { SessionService } from '../src/auth/session.service';
 import { SESSION_COOKIE } from '../src/auth/session-cookie';
+import { eq } from 'drizzle-orm';
 import type { AppConfig } from '../src/config/config';
+import type { AppDatabase } from '../src/db/database';
+import { offsetAmounts, transactions } from '../src/db/schema';
 import {
   RateLimitError,
   type AuthorisationRequest,
@@ -165,4 +168,26 @@ export function api(app: INestApplication) {
     patch: signedIn('patch'),
     delete: signedIn('delete'),
   };
+}
+
+/**
+ * Stores an offset amount of `refund` against `purchase` straight in the database, by default
+ * the refund's full amount, as a single offset is.
+ */
+export function storeOffset(
+  db: AppDatabase,
+  refund: number,
+  purchase: number,
+  amount = db.select().from(transactions).where(eq(transactions.id, refund)).get()!.amount,
+): void {
+  db.insert(offsetAmounts).values({ refundId: refund, purchaseId: purchase, amount }).run();
+}
+
+/** The purchases a refund is offset against, with the offset amounts, read straight from the database. */
+export function storedOffsets(db: AppDatabase, refund: number) {
+  return db
+    .select({ purchaseId: offsetAmounts.purchaseId, amount: offsetAmounts.amount })
+    .from(offsetAmounts)
+    .where(eq(offsetAmounts.refundId, refund))
+    .all();
 }

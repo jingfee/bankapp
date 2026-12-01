@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { ManualTransactionRequest, PaidBy, Transaction } from '@bankapp/shared';
-import { eq, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { Categorising } from '../categories/guessing/categorising';
+import { OffsetEnding } from '../categories/guessing/offset-ending';
 import { isDay } from '../calendar';
 import { CLOCK, type Clock } from '../clock';
 import type { AppDatabase } from '../db/database';
@@ -62,6 +63,7 @@ export class ManualTransactions {
     @Inject(DATABASE) private readonly db: AppDatabase,
     @Inject(CLOCK) private readonly clock: Clock,
     private readonly categorising: Categorising,
+    private readonly ending: OffsetEnding,
   ) {}
 
   /**
@@ -109,12 +111,10 @@ export class ManualTransactions {
     this.check(request);
     const date = request.date ?? current.date;
     return this.db.transaction((tx) => {
-      // Refunds are money in and purchases money out, so a change of direction ends the links.
+      // Refunds are money in and purchases money out, so a change of direction ends the offsets.
       if (Math.sign(request.amount) !== Math.sign(current.amount)) {
-        tx.update(transactions)
-          .set({ offsetsTransactionId: null })
-          .where(or(eq(transactions.offsetsTransactionId, id), eq(transactions.id, id)))
-          .run();
+        this.ending.end(tx, [id]);
+        this.ending.endForPurchases(tx, [id]);
       }
       tx.update(transactions)
         .set({
@@ -138,11 +138,8 @@ export class ManualTransactions {
       const current = tx.select().from(transactions).where(eq(transactions.id, id)).get();
       if (current === undefined) throw new NoSuchTransaction();
       if (current.accountId !== null) throw new NotManual('deleted');
-      // Refunds offset against it become ordinary again, keeping the category they took.
-      tx.update(transactions)
-        .set({ offsetsTransactionId: null })
-        .where(eq(transactions.offsetsTransactionId, id))
-        .run();
+      // Refunds offset against it end their whole offset (ADR 0019).
+      this.ending.endForPurchases(tx, [id]);
       tx.delete(transactions).where(eq(transactions.id, id)).run();
     });
   }

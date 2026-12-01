@@ -6,6 +6,7 @@ import {
   NotReplaceable,
 } from '../src/domain-errors';
 import { Replace } from '../src/transactions/replace';
+import { storedOffsets, storeOffset } from './support';
 import { moduleApp } from './transaction-modules';
 
 describe('the replace module', () => {
@@ -44,10 +45,9 @@ describe('the replace module', () => {
     expect(replace.suggestions()).toEqual([]);
   });
 
-  it('never suggests a bank transaction that is a refund, in euro or already replacing', () => {
+  it('never suggests a bank transaction in euro or already replacing', () => {
     manual(-100);
-    const refunded = ctx.store(-100, 'Purchase');
-    ctx.store(-100, 'Refund-linked', { offsetsTransactionId: refunded });
+    ctx.store(-100, 'Purchase');
     ctx.store(-100, 'Euro', { currency: 'EUR' });
     const taken = ctx.store(-100, 'Taken', { replacesTransactionId: manual(-3) });
     expect(replace.suggestions().map((s) => s.bank.id)).not.toContain(taken);
@@ -64,7 +64,8 @@ describe('the replace module', () => {
   it('replaces: the bank transaction takes subcategory, share and the refunds', () => {
     const m = manual(-100, { share: 'half' });
     const bank = ctx.store(-100, 'Kaffe');
-    const refund = ctx.store(40, 'Refund', { offsetsTransactionId: m });
+    const refund = ctx.store(40, 'Refund');
+    storeOffset(ctx.db, refund, m);
     replace.replace(m, bank);
     const rows = Object.fromEntries(
       ctx.db
@@ -79,10 +80,8 @@ describe('the replace module', () => {
       share: 'half',
       replacesTransactionId: m,
     });
-    expect(rows[refund]).toMatchObject({
-      offsetsTransactionId: bank,
-      subcategoryId: ctx.subcategory,
-    });
+    expect(rows[refund]).toMatchObject({ subcategoryId: ctx.subcategory });
+    expect(storedOffsets(ctx.db, refund)).toEqual([{ purchaseId: bank, amount: 40 }]);
   });
 
   it('refuses what is not eligible, taken, or missing', () => {

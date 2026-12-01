@@ -81,6 +81,22 @@ export class NotLinkable extends DomainError {
   }
 }
 
+/** Offset amounts that do not add up to exactly the refund's full amount (ADR 0019). */
+export class OffsetAmountsDoNotAddUp extends DomainError {
+  readonly kind = 'bad-request';
+  constructor() {
+    super('The offset amounts must add up to exactly the refund’s amount');
+  }
+}
+
+/** An offset amount larger than what other refunds have left of its purchase (ADR 0019). */
+export class OffsetAmountTooLarge extends DomainError {
+  readonly kind = 'bad-request';
+  constructor() {
+    super('An offset amount is larger than what is left of its purchase');
+  }
+}
+
 export class NotReplaceable extends DomainError {
   readonly kind = 'bad-request';
   constructor() {

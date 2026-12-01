@@ -15,7 +15,14 @@ import {
 } from '../src/db/schema';
 import type { EnableBankingAccount } from '../src/enable-banking/enable-banking-client';
 import { createApp } from '../src/app';
-import { bank, FakeEnableBankingClient, testConfig, api } from './support';
+import {
+  bank,
+  FakeEnableBankingClient,
+  testConfig,
+  api,
+  storedOffsets,
+  storeOffset,
+} from './support';
 
 const NOW = new Date('2026-11-10T12:00:00.000Z');
 const account = (n: number, name: string): EnableBankingAccount => ({
@@ -163,18 +170,33 @@ describe('deleting a removed bank for good', () => {
     await connect('Swedbank', 'session-1', [account(1, 'Lönekonto')]);
     await connect('Handelsbanken', 'session-2', [account(2, 'Privatkonto')]);
     const purchase = addTransaction(1, 'Köp');
-    const refund = addTransaction(2, 'Retur', {
-      amount: 100,
-      offsetsTransactionId: purchase,
-      share: 'half',
-    });
+    const refund = addTransaction(2, 'Retur', { amount: 100, share: 'half' });
+    storeOffset(db(), refund, purchase);
     await remove('Swedbank');
 
     await erase('Swedbank').expect(204);
 
     const row = db().select().from(transactions).where(eq(transactions.id, refund)).get()!;
-    expect(row.offsetsTransactionId).toBeNull();
+    expect(storedOffsets(db(), refund)).toEqual([]);
     expect(row.share).toBe('half');
+  });
+
+  it('ends the whole offset of a refund when one of its purchases is deleted', async () => {
+    await connect('Swedbank', 'session-1', [account(1, 'Lönekonto')]);
+    await connect('Handelsbanken', 'session-2', [account(2, 'Privatkonto')]);
+    const purchase = addTransaction(1, 'Köp');
+    const kept = addTransaction(2, 'Köp 2', { amount: -50 });
+    const refund = addTransaction(2, 'Retur', { amount: 150 });
+    storeOffset(db(), refund, purchase, 100);
+    storeOffset(db(), refund, kept, 50);
+    await remove('Swedbank');
+
+    await erase('Swedbank').expect(204);
+
+    expect(storedOffsets(db(), refund)).toEqual([]);
+    expect(
+      db().select().from(transactions).where(eq(transactions.id, refund)).get()!.categoryConfirmed,
+    ).toBe(false);
   });
 
   it('brings back a manual transaction that a deleted transaction replaced', async () => {
