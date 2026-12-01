@@ -45,12 +45,7 @@ export interface ReplayInput {
   today: string;
 }
 
-/** A period before the service has looked on disk for its report. */
-export type ReplayPeriod = Omit<SettlementPeriod, 'reportSaved'>;
-
-export interface SettlementReplay extends Omit<SettlementResponse, 'periods'> {
-  periods: ReplayPeriod[];
-}
+export type SettlementReplay = SettlementResponse;
 
 /** What a manual transaction shows where an account's name would be. */
 export const MANUAL_ACCOUNT_NAME = 'Manuell';
@@ -94,7 +89,7 @@ export function replaySettlement(input: ReplayInput): SettlementReplay {
 
   let running: number | null = null;
   let period = emptyPeriod(monthOfDay(settings[0]!.asOf), 0, currentMonth);
-  const built: ReplayPeriod[] = [];
+  const built: SettlementPeriod[] = [];
   /** Ends the current period and starts the next month's, which carries the balance on. */
   const nextPeriod = () => {
     built.push({ ...period, carriedOut: running ?? 0 });
@@ -173,7 +168,7 @@ function movesBalance(kind: string | null, subcategoryName: string | null): bool
   return kind !== 'transfer' || subcategoryName === WELL_KNOWN_SUBCATEGORIES.settlement.name;
 }
 
-function emptyPeriod(month: string, carriedIn: number, currentMonth: string): ReplayPeriod {
+function emptyPeriod(month: string, carriedIn: number, currentMonth: string): SettlementPeriod {
   return {
     month,
     current: month === currentMonth,

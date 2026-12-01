@@ -126,7 +126,6 @@ describe('OverviewPage', () => {
   const period = (month: string, overrides: Partial<SettlementPeriod> = {}): SettlementPeriod => ({
     month,
     current: month === '2026-11',
-    reportSaved: month === '2026-11' ? null : true,
     carriedIn: 0,
     balanceSettings: [],
     items: [],

@@ -48,8 +48,6 @@ export interface SettlementPeriod {
   month: string;
   /** Whether it is the current month (_pågående_): its carried-out balance is the live one. */
   current: boolean;
-  /** Past months only: whether the Excel report is saved on disk; null for the current month. */
-  reportSaved: boolean | null;
   /** The balance when the period began. */
   carriedIn: number;
   /** Balance settings made within the period, in order; each replaces the running balance. */

@@ -104,7 +104,6 @@ describe('the settlement report', () => {
     await fillOctober();
     await writePrevious();
     const period = (await get()).periods.find((p) => p.month === '2026-10')!;
-    expect(period.reportSaved).toBe(true);
 
     const workbook = await read();
     expect(workbook.worksheets.map((s) => s.name)).toEqual([
@@ -164,18 +163,10 @@ describe('the settlement report', () => {
     expect(statSync(file()).mode & 0o077).toBe(0);
   });
 
-  it('never throws when it cannot be saved, and can be saved again', async () => {
+  it('never throws when it cannot be saved', async () => {
     await fillOctober();
     writeFileSync(join(reportsDir, '2026'), 'in the way');
     await expect(writePrevious()).resolves.toBeUndefined();
-    expect((await get()).periods.find((p) => p.month === '2026-10')!.reportSaved).toBe(false);
-
-    await api(app).post('/api/settlement/periods/2026-10/report').expect(500);
-    rmSync(join(reportsDir, '2026'));
-    const again = (await api(app).post('/api/settlement/periods/2026-10/report').expect(201))
-      .body as SettlementResponse;
-    expect(again.periods.find((p) => p.month === '2026-10')!.reportSaved).toBe(true);
-    expect(existsSync(file())).toBe(true);
   });
 
   it('is replaced with the current figures each time, under the same name', async () => {
@@ -189,21 +180,57 @@ describe('the settlement report', () => {
     expect(rows.getRow(rows.rowCount).getCell(5).value).toBe(-1700);
   });
 
-  it('is replaced with the current figures when saved again', async () => {
-    await fillOctober();
-    await writePrevious();
-    store(-200, '2026-10-25', { description: 'Sen bokning', ...inCategory('Livsmedel') });
-    await api(app).post('/api/settlement/periods/2026-10/report').expect(201);
-    const rows = (await read()).getWorksheet('Transaktioner')!;
-    expect(rows.getRow(rows.rowCount).getCell(5).value).toBe(-1700);
-  });
+  describe('downloaded', () => {
+    const download = (month: string) =>
+      api(app)
+        .get(`/api/settlement/periods/${month}/report`)
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        });
 
-  it('has no report for the current month or an unknown month', async () => {
-    await fillOctober();
-    expect((await get()).periods.find((p) => p.month === '2026-11')!.reportSaved).toBeNull();
-    await api(app).post('/api/settlement/periods/2026-11/report').expect(404);
-    await api(app).post('/api/settlement/periods/1999-01/report').expect(404);
-    expect(existsSync(join(reportsDir, '2026'))).toBe(false);
+    it('is an xlsx attachment under the name of the saved file, with the current figures', async () => {
+      await fillOctober();
+      store(-200, '2026-10-25', { description: 'Sen bokning', ...inCategory('Livsmedel') });
+      const res = await download('2026-10').expect(200);
+      expect(res.headers['content-type']).toBe(
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      expect(res.headers['content-disposition']).toBe(
+        `attachment; filename="2026-10 Avrakning oktober 2026.xlsx"; filename*=UTF-8''${encodeURIComponent(REPORT)}`,
+      );
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(res.body as ArrayBuffer);
+      const rows = workbook.getWorksheet('Transaktioner')!;
+      expect(rows.getRow(rows.rowCount).getCell(5).value).toBe(-1700);
+    });
+
+    it('has the content of the scheduled report', async () => {
+      await fillOctober();
+      await writePrevious();
+      const res = await download('2026-10').expect(200);
+      const downloaded = new ExcelJS.Workbook();
+      await downloaded.xlsx.load(res.body as ArrayBuffer);
+      const saved = await read();
+      const cells = (workbook: ExcelJS.Workbook) =>
+        workbook.worksheets.map((sheet) => [sheet.name, sheet.getSheetValues()]);
+      expect(cells(downloaded)).toEqual(cells(saved));
+    });
+
+    it('writes nothing on the server', async () => {
+      await fillOctober();
+      await download('2026-10').expect(200);
+      expect(readdirSync(reportsDir)).toEqual([]);
+    });
+
+    it('is not found for the current month or a month outside the range', async () => {
+      await fillOctober();
+      await download('2026-11').expect(404);
+      await download('1999-01').expect(404);
+      expect(existsSync(join(reportsDir, '2026'))).toBe(false);
+    });
   });
 
   it('writes nothing before the first balance setting, nor for a month before it', async () => {
@@ -216,17 +243,13 @@ describe('the settlement report', () => {
     expect(readdirSync(reportsDir)).toEqual([]);
   });
 
-  it('rewrites only the previous month: older months change only when saved again', async () => {
+  it('rewrites only the previous month: older months are only downloaded', async () => {
     await api(app)
       .post('/api/settlement/balance-settings')
       .send({ amount: 0, asOf: '2026-09-01' })
       .expect(201);
     await writePrevious();
+    await api(app).get('/api/settlement/periods/2026-09/report').expect(200);
     expect(readdirSync(join(reportsDir, '2026'))).toEqual([REPORT]);
-    await api(app).post('/api/settlement/periods/2026-09/report').expect(201);
-    expect(readdirSync(join(reportsDir, '2026')).sort()).toEqual([
-      '2026-09 Avräkning september 2026.xlsx',
-      REPORT,
-    ]);
   });
 });
