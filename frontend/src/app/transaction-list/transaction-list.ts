@@ -87,9 +87,7 @@ interface DayGroup {
                         >{{ c.subcategory.name }}</span
                       >
                     } @else if (several(transaction)) {
-                      <span data-subcategory class="pill pill-neutral sm:shrink-0"
-                        >Flera kategorier</span
-                      >
+                      <span data-subcategory class="text-muted sm:shrink-0">Flera kategorier</span>
                     } @else {
                       <span data-subcategory class="text-muted italic sm:shrink-0"
                         >Okategoriserad</span
