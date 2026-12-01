@@ -40,6 +40,9 @@ import { saveFailureMessage } from '../../offline/offline.service';
 /** The form that is open besides a part's own edit form: at most one at a time. */
 type Panel = { kind: 'add-part' } | { kind: 'entry'; entry: MortgageEntry | null };
 
+/** How many entries the Noteringar card shows. */
+const LATEST_ENTRIES = 3;
+
 const INTERVAL = /^\d+$/;
 
 const MONTH_LONG = new Intl.DateTimeFormat(APP_LOCALE, { month: 'long' });
@@ -419,20 +422,47 @@ const PART_COLOURS = [
       </section>
 
       @if (entries().length > 0) {
-        <section class="card flex flex-col gap-3 p-4 sm:p-5">
-          <h2 class="card-title">Noteringar</h2>
-          <ul class="flex flex-col divide-y divide-line text-sm" data-entries>
-            @for (entry of entries(); track entry.id) {
-              <li class="flex items-start justify-between gap-3 py-2" data-entry>
-                <span class="flex min-w-0 flex-wrap gap-x-3">
-                  <span data-entry-day>{{ entry.date | shortDate }}</span>
-                  @for (debt of entry.debts; track debt.partId) {
-                    <span class="text-muted">
-                      {{ partName(debt.partId) }}
-                      <span class="amount">{{ debt.debt | money }}</span>
-                    </span>
-                  }
-                </span>
+        <section class="card flex flex-col gap-3 p-4 sm:p-5" data-entries-card>
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="card-title">Noteringar</h2>
+            <span data-entries-count class="text-sm text-muted tabular-nums"
+              >{{ entries().length }} totalt</span
+            >
+          </div>
+          <ng-container *ngTemplateOutlet="entryTable; context: { $implicit: latestEntries() }" />
+          @if (entries().length > latestEntries().length) {
+            <button
+              type="button"
+              data-show-all-entries
+              class="btn btn-ghost self-start"
+              (click)="allEntries.set(true)"
+            >
+              Visa alla {{ entries().length }} noteringar →
+            </button>
+          }
+        </section>
+      }
+    </app-page>
+
+    <ng-template #entryTable let-list>
+      <div class="@container" data-entries [style.--cols]="columnsOf(list).length">
+        <div
+          class="hidden items-center gap-x-4 pb-2 text-xs text-muted @3xl:grid @3xl:grid-cols-[5.5rem_repeat(var(--cols),minmax(0,1fr))_34px]"
+        >
+          <span>Datum</span>
+          @for (column of columnsOf(list); track column.id) {
+            <span class="text-right">{{ column.name }}</span>
+          }
+          <span></span>
+        </div>
+        <ul class="flex flex-col divide-y divide-line text-sm">
+          @for (entry of list; track entry.id) {
+            <li
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 @3xl:grid-cols-[5.5rem_repeat(var(--cols),minmax(0,1fr))_34px] @3xl:py-2.5 @3xl:first:pt-0"
+              data-entry
+            >
+              <span data-entry-day class="font-medium">{{ entry.date | shortDate }}</span>
+              <div class="@3xl:order-last">
                 <app-menu [label]="'Åtgärder för noteringen ' + (entry.date | shortDate)">
                   <button
                     appMenuItem
@@ -454,12 +484,64 @@ const PART_COLOURS = [
                     Ta bort…
                   </button>
                 </app-menu>
-              </li>
+              </div>
+              <div
+                class="col-span-2 grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-x-4 gap-y-2 @3xl:contents"
+              >
+                @for (column of columnsOf(list); track column.id) {
+                  <span class="flex min-w-0 flex-col gap-0.5 @3xl:text-right" data-entry-debt-cell>
+                    <span class="text-xs text-muted @3xl:hidden">{{ column.name }}</span>
+                    <span class="amount whitespace-nowrap">{{
+                      debtOf(entry, column.id) === null ? '–' : (debtOf(entry, column.id)! | money)
+                    }}</span>
+                  </span>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </div>
+    </ng-template>
+
+    @if (allEntries()) {
+      <app-sheet
+        data-entries-sheet
+        heading="Bolånenoteringar"
+        [dismissible]="!busy()"
+        (closed)="allEntries.set(false)"
+      >
+        <div class="flex flex-col gap-4">
+          @for (group of entryYears(); track group.year; let first = $first) {
+            @if (first) {
+              <section [attr.data-entry-year]="group.year" class="flex flex-col gap-3">
+                <h3 class="flex items-baseline justify-between gap-3 text-sm font-semibold">
+                  {{ group.year }}
+                  <span class="font-normal text-muted">{{ group.entries.length }} noteringar</span>
+                </h3>
+                <ng-container
+                  *ngTemplateOutlet="entryTable; context: { $implicit: group.entries }"
+                />
+              </section>
+            } @else {
+              <app-disclosure
+                [attr.data-entry-year]="group.year"
+                [label]="group.year"
+                [count]="group.entries.length"
+              >
+                <ng-container
+                  *ngTemplateOutlet="entryTable; context: { $implicit: group.entries }"
+                />
+              </app-disclosure>
             }
-          </ul>
-        </section>
-      }
-    </app-page>
+          }
+        </div>
+        <ng-container sheet-footer>
+          <button type="button" data-cancel class="btn btn-ghost" (click)="allEntries.set(false)">
+            Stäng
+          </button>
+        </ng-container>
+      </app-sheet>
+    }
 
     @if (panel()?.kind === 'add-part') {
       <app-sheet
@@ -830,6 +912,21 @@ export class BolanPage {
   );
   protected readonly parts = computed(() => this.mortgage().parts);
   protected readonly entries = computed(() => this.mortgage().entries);
+  /** The newest entries, which the card shows; the rest are behind "Visa alla". */
+  protected readonly latestEntries = computed(() => this.entries().slice(0, LATEST_ENTRIES));
+  /** Whether the sheet with every entry is open. */
+  protected readonly allEntries = signal(false);
+  /** Every entry grouped by year, newest first (the entries arrive newest first). */
+  protected readonly entryYears = computed(() => {
+    const groups: { year: string; entries: MortgageEntry[] }[] = [];
+    for (const entry of this.entries()) {
+      const year = entry.date.slice(0, 4);
+      const group = groups.find((g) => g.year === year);
+      if (group) group.entries.push(entry);
+      else groups.push({ year, entries: [entry] });
+    }
+    return groups;
+  });
   protected readonly openParts = computed(() => this.parts().filter((part) => !part.endedOn));
   protected readonly endedParts = computed(() => this.parts().filter((part) => part.endedOn));
   protected readonly figures = computed<MortgageFiguresResponse>(
@@ -1019,6 +1116,16 @@ export class BolanPage {
     return `${formatAmountInput(rate)} %`;
   }
 
+  /** A column per loan part that appears in the entries, in the order the parts were added. */
+  protected columnsOf(entries: MortgageEntry[]): { id: number; name: string }[] {
+    const seen = new Set(entries.flatMap((entry) => entry.debts.map((debt) => debt.partId)));
+    return [...seen].sort((a, b) => a - b).map((id) => ({ id, name: this.partName(id) }));
+  }
+
+  protected debtOf(entry: MortgageEntry, partId: number): number | null {
+    return entry.debts.find((debt) => debt.partId === partId)?.debt ?? null;
+  }
+
   protected partName(id: number): string {
     return this.parts().find((part) => part.id === id)?.name ?? '–';
   }
@@ -1199,6 +1306,7 @@ export class BolanPage {
   }
 
   private reset(): void {
+    this.allEntries.set(false);
     this.formError.set(null);
     this.panel.set(null);
     this.editingId.set(null);
