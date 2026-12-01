@@ -254,11 +254,7 @@ function bars<T extends { id: number; name: string; total: number }>(
         @default {
           @if (overview(); as o) {
             @if (netCard(); as n) {
-              <div
-                data-summary
-                class="grid grid-cols-[minmax(0,1fr)] gap-2 sm:gap-2.5"
-                [class.lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]]="settlementRow()"
-              >
+              <div data-summary class="@container flex flex-col gap-4 sm:gap-5">
                 <section
                   data-total="net"
                   aria-label="Netto"
@@ -266,24 +262,26 @@ function bars<T extends { id: number; name: string; total: number }>(
                   [class.net-card-positive]="n.tone === 'positive'"
                   [class.net-card-negative]="n.tone === 'negative'"
                 >
-                  <div class="net-card-head">
-                    <span class="flex items-center gap-2">
-                      <span class="eyebrow">Netto</span>
-                      @if (n.ongoing) {
-                        <span data-ongoing class="net-pill">Pågår</span>
-                      }
-                    </span>
-                    <span
-                      data-amount
-                      class="amount text-[32px] leading-tight whitespace-nowrap"
-                      [class.text-positive]="n.tone === 'positive'"
-                      [class.text-danger]="n.tone === 'negative'"
-                      >{{ n.amount }}</span
-                    >
-                    <span data-change class="text-xs leading-snug text-muted">{{ n.change }}</span>
-                  </div>
+                  <div class="net-card-main">
+                    <div class="net-card-head">
+                      <span class="flex items-center gap-2">
+                        <span class="eyebrow">Netto</span>
+                        @if (n.ongoing) {
+                          <span data-ongoing class="net-pill">Pågår</span>
+                        }
+                      </span>
+                      <span
+                        data-amount
+                        class="amount text-[32px] leading-tight whitespace-nowrap"
+                        [class.text-positive]="n.tone === 'positive'"
+                        [class.text-danger]="n.tone === 'negative'"
+                        >{{ n.amount }}</span
+                      >
+                      <span data-change class="text-xs leading-snug text-muted">{{
+                        n.change
+                      }}</span>
+                    </div>
 
-                  <div class="net-card-body">
                     @if (n.bar; as bar) {
                       <div class="flex flex-col gap-1.5">
                         <div
@@ -319,8 +317,10 @@ function bars<T extends { id: number; name: string; total: number }>(
                         </p>
                       </div>
                     }
+                  </div>
 
-                    <div class="grid grid-cols-2 gap-2">
+                  <div class="net-card-side">
+                    <div class="net-boxes">
                       <a
                         data-total="income"
                         data-total-link
@@ -355,26 +355,48 @@ function bars<T extends { id: number; name: string; total: number }>(
                           n.spending.change
                         }}</span>
                       </a>
+                      @if (settlementRow(); as s) {
+                        <a
+                          data-settlement-box
+                          [routerLink]="s.link.path"
+                          [queryParams]="s.link.params"
+                          class="net-box net-box-settlement"
+                        >
+                          <span class="flex items-center justify-between">
+                            <span class="eyebrow">Avräkning</span><span aria-hidden="true">›</span>
+                          </span>
+                          <span data-amount class="amount text-[17px] whitespace-nowrap">{{
+                            s.amount
+                          }}</span>
+                          <span data-change class="text-xs leading-snug break-words text-muted">
+                            @if (s.balance !== undefined) {
+                              <app-transfer-text [balance]="s.balance" [short]="true" />
+                            } @else {
+                              {{ s.lines.join(' · ') }}
+                            }
+                          </span>
+                        </a>
+                      }
                     </div>
-                  </div>
 
-                  @if (n.savings; as savings) {
-                    <a
-                      data-total="savings"
-                      data-total-link
-                      [routerLink]="savings.path"
-                      [queryParams]="savings.params"
-                      class="net-savings"
-                    >
-                      <span class="text-sm">Varav sparande</span>
-                      <span class="flex items-center gap-2">
-                        <span data-amount class="amount text-[15px] whitespace-nowrap">{{
-                          savings.amount
-                        }}</span>
-                        <span aria-hidden="true">›</span>
-                      </span>
-                    </a>
-                  }
+                    @if (n.savings; as savings) {
+                      <a
+                        data-total="savings"
+                        data-total-link
+                        [routerLink]="savings.path"
+                        [queryParams]="savings.params"
+                        class="net-savings"
+                      >
+                        <span class="text-sm">Varav sparande</span>
+                        <span class="flex items-center gap-2">
+                          <span data-amount class="amount text-[15px] whitespace-nowrap">{{
+                            savings.amount
+                          }}</span>
+                          <span aria-hidden="true">›</span>
+                        </span>
+                      </a>
+                    }
+                  </div>
                 </section>
 
                 @if (settlementRow(); as s) {
@@ -434,226 +456,222 @@ function bars<T extends { id: number; name: string; total: number }>(
               </app-empty>
             }
 
-            <div
-              class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 xl:items-start"
-              [class.xl:grid-cols-[minmax(0,1fr)_320px]]="accountRows()"
-            >
-              <div class="flex min-w-0 flex-col gap-4 sm:gap-5">
-                @if (chart(); as c) {
-                  <app-chart-card
-                    data-spending-chart
-                    title="Utgifter jämfört med förra månaden"
-                    [summary]="c.summary"
-                    [yTicks]="c.yTicks"
-                    [xTicks]="c.xTicks"
-                    [columns]="chartColumns()"
-                    [tip]="tip()"
-                    [legend]="legend()"
-                    (hovered)="hoverDay($event)"
-                  >
-                    <svg
-                      viewBox="0 0 300 120"
-                      class="absolute inset-0 size-full overflow-visible"
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      <polyline
-                        data-line="previous"
-                        [attr.points]="c.previous"
-                        fill="none"
-                        stroke="var(--color-muted)"
-                        stroke-width="2"
-                        stroke-dasharray="5 4"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        vector-effect="non-scaling-stroke"
-                      />
-                      <polyline
-                        data-line="current"
-                        [attr.points]="c.current"
-                        fill="none"
-                        stroke="var(--color-accent)"
-                        stroke-width="3"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        vector-effect="non-scaling-stroke"
-                      />
-                    </svg>
-                  </app-chart-card>
-                }
+            @if (chart(); as c) {
+              <app-chart-card
+                data-spending-chart
+                title="Utgifter jämfört med förra månaden"
+                [summary]="c.summary"
+                [yTicks]="c.yTicks"
+                [xTicks]="c.xTicks"
+                [columns]="chartColumns()"
+                [tip]="tip()"
+                [legend]="legend()"
+                (hovered)="hoverDay($event)"
+              >
+                <svg
+                  viewBox="0 0 300 120"
+                  class="absolute inset-0 size-full overflow-visible"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <polyline
+                    data-line="previous"
+                    [attr.points]="c.previous"
+                    fill="none"
+                    stroke="var(--color-muted)"
+                    stroke-width="2"
+                    stroke-dasharray="5 4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    vector-effect="non-scaling-stroke"
+                  />
+                  <polyline
+                    data-line="current"
+                    [attr.points]="c.current"
+                    fill="none"
+                    stroke="var(--color-accent)"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+              </app-chart-card>
+            }
 
-                @if (spending().length > 0 || income().length > 0) {
-                  <section data-section="spending" class="card @container p-4 sm:p-5">
-                    <h2 class="mb-4 card-title">Utgifter per kategori</h2>
-                    @if (spending().length === 0) {
-                      <app-empty icon="receipt" text="Inga utgifter den här månaden." />
-                    } @else {
-                      <div class="flex flex-col gap-5 @lg:flex-row @lg:items-start">
-                        <div
-                          data-donut
-                          class="donut-enter relative mx-auto size-44 shrink-0 @lg:mx-0"
-                        >
-                          <svg
-                            viewBox="0 0 120 120"
-                            class="size-full -rotate-90"
-                            aria-hidden="true"
-                          >
-                            <circle
-                              cx="60"
-                              cy="60"
-                              r="48"
-                              fill="none"
-                              stroke="var(--color-surface-3)"
-                              stroke-width="14"
-                            />
-                            @for (segment of donut(); track segment.id) {
-                              <circle
-                                [attr.data-segment]="segment.name"
-                                cx="60"
-                                cy="60"
-                                r="48"
-                                fill="none"
-                                stroke-width="14"
-                                [attr.stroke]="segment.colour"
-                                [attr.stroke-dasharray]="segment.dash"
-                                [attr.stroke-dashoffset]="segment.offset"
-                              />
-                            }
-                          </svg>
-                          <span
-                            class="absolute inset-0 flex flex-col items-center justify-center text-center"
-                          >
-                            <span class="eyebrow">Utgifter</span>
-                            <span data-donut-total class="amount text-base">{{
-                              o.totals.spending | money
-                            }}</span>
-                          </span>
-                        </div>
+            @if (spending().length > 0 || income().length > 0) {
+              <section data-section="spending" class="card @container p-4 sm:p-5">
+                <h2 class="mb-4 card-title">Utgifter per kategori</h2>
+                @if (spending().length === 0) {
+                  <app-empty icon="receipt" text="Inga utgifter den här månaden." />
+                } @else {
+                  <div class="flex flex-col gap-5 @lg:flex-row @lg:items-start">
+                    <div data-donut class="donut-enter relative mx-auto size-44 shrink-0 @lg:mx-0">
+                      <svg viewBox="0 0 120 120" class="size-full -rotate-90" aria-hidden="true">
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r="48"
+                          fill="none"
+                          stroke="var(--color-surface-3)"
+                          stroke-width="14"
+                        />
+                        @for (segment of donut(); track segment.id) {
+                          <circle
+                            [attr.data-segment]="segment.name"
+                            cx="60"
+                            cy="60"
+                            r="48"
+                            fill="none"
+                            stroke-width="14"
+                            [attr.stroke]="segment.colour"
+                            [attr.stroke-dasharray]="segment.dash"
+                            [attr.stroke-dashoffset]="segment.offset"
+                          />
+                        }
+                      </svg>
+                      <span
+                        class="absolute inset-0 flex flex-col items-center justify-center text-center"
+                      >
+                        <span class="eyebrow">Utgifter</span>
+                        <span data-donut-total class="amount text-base">{{
+                          o.totals.spending | money
+                        }}</span>
+                      </span>
+                    </div>
 
-                        <ul class="flex min-w-0 flex-1 flex-col">
-                          @for (bar of spendingBars(); track bar.item.id) {
-                            <li [attr.data-category-row]="bar.item.name">
-                              <app-category-bar
-                                [icon]="bar.item.icon"
-                                [colour]="bar.item.colour"
-                                [name]="bar.item.name"
-                                [total]="bar.item.total"
-                                [share]="bar.share"
-                                [width]="bar.width"
-                                [expanded]="openCategory() === bar.item.id"
-                                (toggled)="toggleCategory(bar.item.id)"
-                              />
+                    <ul class="flex min-w-0 flex-1 flex-col">
+                      @for (bar of spendingBars(); track bar.item.id) {
+                        <li [attr.data-category-row]="bar.item.name">
+                          <app-category-bar
+                            [icon]="bar.item.icon"
+                            [colour]="bar.item.colour"
+                            [name]="bar.item.name"
+                            [total]="bar.item.total"
+                            [share]="bar.share"
+                            [width]="bar.width"
+                            [expanded]="openCategory() === bar.item.id"
+                            (toggled)="toggleCategory(bar.item.id)"
+                          />
 
-                              @if (openCategory() === bar.item.id) {
-                                <ul
-                                  class="expand-in mt-1 mb-2 ml-4 flex flex-col border-l border-line pl-1"
-                                >
-                                  @for (sub of subBars(bar.item); track sub.item.id) {
-                                    <li [attr.data-subcategory-row]="sub.item.name">
-                                      <app-category-bar
-                                        [icon]="sub.item.icon"
-                                        [colour]="bar.item.colour"
-                                        [name]="sub.item.name"
-                                        [total]="sub.item.total"
-                                        [share]="sub.share"
-                                        [width]="sub.width"
-                                        [expanded]="openSubcategory() === sub.item.id"
-                                        (toggled)="toggleSubcategory(sub.item.id)"
-                                      />
-                                      @if (openSubcategory() === sub.item.id) {
-                                        @if (subStatus() === 'failed') {
-                                          <app-read-failed class="my-2">
-                                            Transaktionerna kunde inte hämtas. Försök igen senare.
-                                          </app-read-failed>
-                                        } @else if (subStatus() === 'loading') {
-                                          <div aria-busy="true" class="py-2">
-                                            <app-skeleton [count]="2" />
-                                          </div>
-                                        } @else {
-                                          <div class="expand-in mt-2 mb-3">
-                                            <app-transaction-list
-                                              [transactions]="subTransactions()"
-                                              [compact]="true"
-                                              [showPartOf]="partOf()"
-                                              order="amount"
-                                            />
-                                          </div>
-                                        }
-                                      }
-                                    </li>
+                          @if (openCategory() === bar.item.id) {
+                            <ul
+                              class="expand-in mt-1 mb-2 ml-4 flex flex-col border-l border-line pl-1"
+                            >
+                              @for (sub of subBars(bar.item); track sub.item.id) {
+                                <li [attr.data-subcategory-row]="sub.item.name">
+                                  <app-category-bar
+                                    [icon]="sub.item.icon"
+                                    [colour]="bar.item.colour"
+                                    [name]="sub.item.name"
+                                    [total]="sub.item.total"
+                                    [share]="sub.share"
+                                    [width]="sub.width"
+                                    [expanded]="openSubcategory() === sub.item.id"
+                                    (toggled)="toggleSubcategory(sub.item.id)"
+                                  />
+                                  @if (openSubcategory() === sub.item.id) {
+                                    @if (subStatus() === 'failed') {
+                                      <app-read-failed class="my-2">
+                                        Transaktionerna kunde inte hämtas. Försök igen senare.
+                                      </app-read-failed>
+                                    } @else if (subStatus() === 'loading') {
+                                      <div aria-busy="true" class="py-2">
+                                        <app-skeleton [count]="2" />
+                                      </div>
+                                    } @else {
+                                      <div class="expand-in mt-2 mb-3">
+                                        <app-transaction-list
+                                          [transactions]="subTransactions()"
+                                          [compact]="true"
+                                          [showPartOf]="partOf()"
+                                          order="amount"
+                                        />
+                                      </div>
+                                    }
                                   }
-                                  <li class="px-2 py-2 text-sm">
-                                    <a
-                                      data-category-link
-                                      routerLink="/transaktioner"
-                                      [queryParams]="monthParams({ categories: '' + bar.item.id })"
-                                      class="font-semibold text-accent"
-                                      >Visa transaktionerna →</a
-                                    >
-                                  </li>
-                                </ul>
+                                </li>
                               }
-                            </li>
+                              <li class="px-2 py-2 text-sm">
+                                <a
+                                  data-category-link
+                                  routerLink="/transaktioner"
+                                  [queryParams]="monthParams({ categories: '' + bar.item.id })"
+                                  class="font-semibold text-accent"
+                                  >Visa transaktionerna →</a
+                                >
+                              </li>
+                            </ul>
                           }
-                        </ul>
-                      </div>
-                    }
-                  </section>
-                }
-
-                @if (o.uncategorised > 0) {
-                  <a
-                    data-uncategorised-row
-                    routerLink="/granska"
-                    class="tx-row flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-line-strong px-4 py-3 text-sm"
-                  >
-                    <span
-                      >{{ o.uncategorised }}
-                      {{
-                        o.uncategorised === 1
-                          ? 'okategoriserad transaktion'
-                          : 'okategoriserade transaktioner'
-                      }}</span
-                    >
-                    <span class="font-semibold whitespace-nowrap text-accent">Granska →</span>
-                  </a>
-                }
-              </div>
-
-              @if (accountRows(); as rows) {
-                <section data-accounts class="card p-4 sm:p-5">
-                  <div class="mb-3 flex items-center justify-between">
-                    <h2 class="card-title">Konton</h2>
-                    <a routerLink="/banker" class="text-sm font-semibold text-accent">Banker →</a>
+                        </li>
+                      }
+                    </ul>
                   </div>
-                  <ul class="flex flex-col gap-1">
-                    @for (row of rows; track row.account.id) {
-                      <li class="flex items-center gap-3 py-2">
+                }
+              </section>
+            }
+
+            @if (o.uncategorised > 0) {
+              <a
+                data-uncategorised-row
+                routerLink="/granska"
+                class="tx-row flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-line-strong px-4 py-3 text-sm"
+              >
+                <span
+                  >{{ o.uncategorised }}
+                  {{
+                    o.uncategorised === 1
+                      ? 'okategoriserad transaktion'
+                      : 'okategoriserade transaktioner'
+                  }}</span
+                >
+                <span class="font-semibold whitespace-nowrap text-accent">Granska →</span>
+              </a>
+            }
+
+            @if (accountRows(); as rows) {
+              <section data-accounts class="card @container p-4 sm:p-5">
+                <div class="mb-3 flex items-center justify-between">
+                  <h2 class="card-title">Konton</h2>
+                  <a routerLink="/banker" class="text-sm font-semibold text-accent">Banker →</a>
+                </div>
+                <ul class="flex flex-col gap-1 @2xl:grid @2xl:grid-cols-3 @2xl:gap-2">
+                  @for (row of rows; track row.account.id) {
+                    <li
+                      class="flex min-w-0 items-center gap-3 py-2 @2xl:grid @2xl:grid-cols-[auto_minmax(0,1fr)_auto] @2xl:gap-x-3 @2xl:gap-y-0 @2xl:rounded-[14px] @2xl:border @2xl:border-line @2xl:bg-surface-2 @2xl:px-3 @2xl:py-2.5"
+                    >
+                      <span
+                        data-monogram
+                        class="grid size-9 shrink-0 place-content-center rounded-[10px] bg-surface-3 text-sm font-bold @2xl:row-span-2 @2xl:self-center"
+                        aria-hidden="true"
+                        >{{ row.bank.charAt(0).toUpperCase() }}</span
+                      >
+                      <span class="flex min-w-0 flex-1 flex-col @2xl:contents">
                         <span
-                          data-monogram
-                          class="grid size-9 shrink-0 place-content-center rounded-[10px] bg-surface-3 text-sm font-bold"
-                          aria-hidden="true"
-                          >{{ row.bank.charAt(0).toUpperCase() }}</span
+                          data-account-name
+                          class="truncate text-[15px] font-medium @2xl:col-span-2 @2xl:col-start-2 @2xl:row-start-1"
+                          >{{ row.account.name }}</span
                         >
-                        <span class="flex min-w-0 flex-1 flex-col">
-                          <span data-account-name class="truncate text-[15px] font-medium">{{
-                            row.account.name
-                          }}</span>
-                          <span data-account-detail class="truncate text-xs text-muted"
-                            >{{ row.bank }} · {{ accountType(row.account) }}</span
-                          >
-                        </span>
-                        <span data-balance class="amount shrink-0 text-[15px]">{{
+                        <span
+                          data-account-detail
+                          class="truncate text-xs text-muted @2xl:col-start-2 @2xl:row-start-2"
+                          >{{ row.bank }} · {{ accountType(row.account) }}</span
+                        >
+                      </span>
+                      <span
+                        data-balance
+                        class="amount shrink-0 text-[15px] @2xl:col-start-3 @2xl:row-start-2 @2xl:self-end"
+                        >{{
                           row.account.balance
                             ? (row.account.balance.amount | money: row.account.balance.currency)
                             : '–'
-                        }}</span>
-                      </li>
-                    }
-                  </ul>
-                </section>
-              }
-            </div>
+                        }}</span
+                      >
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
           }
         }
       }

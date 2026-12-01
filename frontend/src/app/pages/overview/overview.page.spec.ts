@@ -345,6 +345,51 @@ describe('OverviewPage', () => {
     });
   });
 
+  describe('the Avräkning box in the Netto card', () => {
+    const box = (page: HTMLElement) =>
+      page.querySelector('[data-total="net"] [data-settlement-box]');
+
+    it('shows the balance and who transfers to whom, and links to Delat for the month', async () => {
+      const { page } = await render(overview(), accountsOf([]), -250);
+
+      expect(text(box(page)?.querySelector('.eyebrow'))).toBe('Avräkning');
+      expect(text(box(page)?.querySelector('[data-amount]'))).toBe('250,00\u00a0kr');
+      expect(text(box(page)?.querySelector('[data-change]'))).toBe('Kim → Robin');
+      expect(box(page)?.getAttribute('href')).toBe('/delat?manad=2026-11');
+    });
+
+    it('says when the two are even', async () => {
+      const { page } = await render(overview(), accountsOf([]), 0);
+
+      expect(text(box(page)?.querySelector('[data-change]'))).toBe('Ni är kvitt');
+    });
+
+    it('shows what a past month paid and what it carried out', async () => {
+      const { fixture, page } = await render(overview(), accountsOf([]), {
+        balance: 50,
+        periods: [
+          period('2026-11', { carriedIn: 120, carriedOut: 50 }),
+          period('2026-10', { paid: 800, carriedOut: 120 }),
+        ],
+        balanceSettings: [],
+      });
+      await click(fixture, page.querySelector('[data-previous-month]'));
+      await answer(overview({ month: '2026-10' }));
+      await fixture.whenStable();
+
+      expect(text(box(page)?.querySelector('[data-amount]'))).toBe('800,00\u00a0kr');
+      expect(text(box(page)?.querySelector('[data-change]'))).toBe('Betalt · 120 kr kvar');
+      expect(box(page)?.getAttribute('href')).toBe('/delat?manad=2026-10');
+    });
+
+    it('does not exist when there is no settlement row', async () => {
+      const { page } = await render();
+
+      expect(page.querySelector('[data-total="settlement"]')).toBeNull();
+      expect(page.querySelector('[data-settlement-box]')).toBeNull();
+    });
+  });
+
   describe('the spending comparison chart', () => {
     /** Cumulative spending: `step` kr more each day. */
     const ramp = (days: number, step: number) =>
@@ -1199,6 +1244,22 @@ describe('OverviewPage', () => {
       expect(text(li?.querySelector('[data-account-detail]'))).toBe('Swedbank · Betalkonto');
       expect(text(li?.querySelector('[data-monogram]'))).toBe('S');
       expect(page.querySelector('[data-accounts] a[href="/banker"]')).not.toBeNull();
+    });
+
+    it('comes last, after the breakdown and the uncategorised row', async () => {
+      const { page } = await render(
+        overview({ uncategorised: 1 }),
+        accountsOf([bankGroup('Swedbank', [account('Lönekonto', 5)])]),
+      );
+
+      const accounts = page.querySelector('[data-accounts]')!;
+      for (const selector of ['[data-summary]', '[data-uncategorised-row]']) {
+        expect(
+          page.querySelector(selector)!.compareDocumentPosition(accounts) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
+      expect(accounts.nextElementSibling).toBeNull();
     });
 
     it('leaves out hidden accounts', async () => {
