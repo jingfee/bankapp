@@ -552,45 +552,51 @@ function formatOriginal({ amount, currency }: Money): string {
         @if (offsetPicks().length > 0) {
           <section data-offset-picks class="flex shrink-0 flex-col gap-3">
             <h3 class="text-sm font-medium text-muted">Kvittat belopp</h3>
-            <ul class="flex flex-col gap-3">
+            <ul class="flex flex-col gap-4">
               @for (p of offsetPicks(); track p.purchase.id) {
-                <li [attr.data-offset-pick]="p.purchase.id" class="flex items-center gap-2">
-                  <span class="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
-                    <span class="font-medium">{{ p.purchase.description }}</span>
+                <li [attr.data-offset-pick]="p.purchase.id" class="flex flex-col gap-1.5">
+                  <span class="flex items-start gap-2">
+                    <span
+                      class="line-clamp-2 min-w-0 flex-1 pt-1.5 font-medium [overflow-wrap:anywhere]"
+                      [title]="p.purchase.description"
+                      >{{ p.purchase.description }}</span
+                    >
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm shrink-0"
+                      [attr.data-offset-unpick]="p.purchase.id"
+                      [attr.aria-label]="'Ta bort ' + p.purchase.description"
+                      (click)="unpickOffset(p.purchase.id)"
+                    >
+                      <app-icon name="x" [size]="18" />
+                    </button>
+                  </span>
+                  <span class="flex items-center justify-between gap-3">
                     @if (offsetState().over.includes(p.purchase.id)) {
-                      <span data-offset-over class="text-sm text-danger"
+                      <span data-offset-over class="min-w-0 text-sm text-danger"
                         >Högst {{ p.remaining ?? 0 | money: t.amount.currency }}</span
                       >
                     } @else {
-                      <span class="text-sm text-muted"
+                      <span class="min-w-0 text-sm text-muted"
                         >{{ p.purchase.date | shortDate }} ·
                         {{ p.purchase.amount.amount | money: p.purchase.amount.currency }}</span
                       >
                     }
+                    <span class="field w-36 shrink-0">
+                      <input
+                        [attr.data-offset-input]="p.purchase.id"
+                        type="text"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        class="field-control amount text-right"
+                        [attr.aria-label]="'Kvittat belopp för ' + p.purchase.description"
+                        [attr.aria-invalid]="offsetState().over.includes(p.purchase.id)"
+                        [value]="p.text"
+                        (input)="setPickText(p.purchase.id, $any($event.target).value)"
+                      />
+                      <span class="field-suffix">kr</span>
+                    </span>
                   </span>
-                  <span class="field w-32 shrink-0">
-                    <input
-                      [attr.data-offset-input]="p.purchase.id"
-                      type="text"
-                      inputmode="decimal"
-                      autocomplete="off"
-                      class="field-control amount text-right"
-                      [attr.aria-label]="'Kvittat belopp för ' + p.purchase.description"
-                      [attr.aria-invalid]="offsetState().over.includes(p.purchase.id)"
-                      [value]="p.text"
-                      (input)="setPickText(p.purchase.id, $any($event.target).value)"
-                    />
-                    <span class="field-suffix">kr</span>
-                  </span>
-                  <button
-                    type="button"
-                    class="btn btn-ghost shrink-0"
-                    [attr.data-offset-unpick]="p.purchase.id"
-                    [attr.aria-label]="'Ta bort ' + p.purchase.description"
-                    (click)="unpickOffset(p.purchase.id)"
-                  >
-                    <app-icon name="x" [size]="18" />
-                  </button>
                 </li>
               }
             </ul>
@@ -651,7 +657,9 @@ function formatOriginal({ amount, currency }: Money): string {
                     (click)="addPick(candidate)"
                   >
                     <span class="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
-                      <span class="font-medium">{{ candidate.description }}</span>
+                      <span class="line-clamp-2 font-medium" [title]="candidate.description">{{
+                        candidate.description
+                      }}</span>
                       <span class="text-sm text-muted">{{ candidate.date | shortDate }}</span>
                     </span>
                     <span class="flex shrink-0 flex-col items-end">
