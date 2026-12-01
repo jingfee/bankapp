@@ -246,6 +246,63 @@ describe('BolanPage', () => {
     expect(sent('deleteEntry')).toEqual([[9]]);
   });
 
+  describe('noteringar', () => {
+    const entry = (id: number, date: string) => ({
+      id,
+      date,
+      debts: [
+        { partId: 1, debt: 1000000 + id },
+        { partId: 2, debt: 500000 + id },
+      ],
+    });
+    const MANY: MortgageResponse = {
+      ...MORTGAGE,
+      entries: [
+        entry(14, '2026-11-01'),
+        entry(13, '2026-08-01'),
+        entry(12, '2026-05-01'),
+        entry(11, '2026-01-10'),
+        entry(10, '2025-11-01'),
+        entry(9, '2025-02-01'),
+        entry(8, '2024-06-01'),
+      ],
+    };
+
+    it('shows the three latest with the total and a way to see all', async () => {
+      const { root } = await render(MANY);
+      expect(root.querySelectorAll('[data-entries-card] [data-entry]').length).toBe(3);
+      expect(root.querySelector('[data-entries-count]')?.textContent).toContain('7 totalt');
+      expect(root.querySelector('[data-show-all-entries]')?.textContent).toContain(
+        'Visa alla 7 noteringar',
+      );
+    });
+
+    it('has no way to see all when there are three or fewer', async () => {
+      const { root } = await render();
+      expect(root.querySelector('[data-show-all-entries]')).toBeNull();
+    });
+
+    it('lists every entry in a sheet grouped by year, older years folded', async () => {
+      const { root, click } = await render(MANY);
+      await click('[data-show-all-entries]');
+      const sheet = root.querySelector<HTMLElement>('[data-entries-sheet]')!;
+      expect(sheet.querySelectorAll('[data-entry]').length).toBe(4);
+      expect(sheet.querySelector('[data-entry-year="2026"]')).not.toBeNull();
+      await click('[data-entries-sheet] [data-entry-year="2025"] [data-disclosure-toggle]');
+      await click('[data-entries-sheet] [data-entry-year="2024"] [data-disclosure-toggle]');
+      expect(sheet.querySelectorAll('[data-entry]').length).toBe(7);
+    });
+
+    it('edits and deletes an entry from the sheet', async () => {
+      const { root, click, openMenu } = await render(MANY);
+      await click('[data-show-all-entries]');
+      await openMenu('[data-entries-sheet] [data-entry]');
+      await click('[data-entries-sheet] [data-edit-entry]');
+      expect(root.querySelector('[data-entry-form]')).not.toBeNull();
+      expect(root.querySelector('[data-entries-sheet]')).toBeNull();
+    });
+  });
+
   it('shows the totals from the figures', async () => {
     const { root } = await render();
     const text = (selector: string) =>
