@@ -234,8 +234,12 @@ A subcategory the owner chose or accepted for a transaction. The app never chang
 _Avoid_: Manual category, locked category
 
 **Offset** (sv: _Kvittning_, verb _kvitta_):
-Linking a money-in transaction, a refund, to the one purchase it pays back, such as a returned item or a friend's Swish for their share of a bill. A refund offsets exactly one purchase; a purchase can have several refunds. The refund takes the purchase's subcategory as a confirmed category and follows it when it changes, so the owner changes the purchase, not the refund. In totals the refund counts in the purchase's month (ADR 0006). A purchase that has refunds and a category is not asked about in Review. It likewise takes the purchase's share. Removing the link leaves the refund with that category, counting in its own month again with its own share.
+Linking a money-in transaction, a refund, to the purchases it pays back, such as a returned item, a friend's Swish for their share of a bill, or an employer paying back several work expenses in one sum. A refund offsets one or more purchases, each with an offset amount; a purchase can have several refunds. Each offset amount takes its purchase's subcategory as a confirmed category and follows it when it changes, so the owner changes the purchase, not the refund. In totals the refund counts in the purchase's month (ADR 0006). A purchase that has refunds and a category is not asked about in Review. It likewise takes the purchase's share. Removing the link leaves the refund with that category, counting in its own month again with its own share.
 _Avoid_: Match, link (in the UI), reconcile, refund category
+
+**Offset amount** (sv: _Kvittat belopp_):
+The part of a refund offset against one purchase. It is at most what of the purchase is not already offset by other refunds, so a purchase never adds up to less than 0 kr. When the owner picks several purchases, each is prefilled with what is left of it, in the order picked, the last taking what remains of the refund; the owner can change any of them.
+_Avoid_: Part, portion, allocation, split
 
 ### Sharing
 
