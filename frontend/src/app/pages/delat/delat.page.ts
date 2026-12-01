@@ -287,22 +287,18 @@ interface SharedRow {
                         </app-disclosure>
                       }
                       @if (period.reportSaved === false) {
-                        <app-callout data-report-failed variant="danger"
-                          >Rapporten kunde inte sparas</app-callout
-                        >
+                        <p data-report-missing class="text-sm text-muted">Ingen rapport sparad</p>
                       }
                       <div class="flex">
-                        <app-menu label="Åtgärder för perioden">
-                          <button
-                            appMenuItem
-                            type="button"
-                            data-save-report
-                            [appOfflineDisabled]="saving()"
-                            (click)="saveReport(period)"
-                          >
-                            Spara rapport igen
-                          </button>
-                        </app-menu>
+                        <button
+                          type="button"
+                          data-save-report
+                          class="btn btn-secondary btn-sm"
+                          [appOfflineDisabled]="saving()"
+                          (click)="saveReport(period)"
+                        >
+                          {{ period.reportSaved ? 'Spara rapport igen' : 'Spara rapport' }}
+                        </button>
                       </div>
                     </section>
                   }

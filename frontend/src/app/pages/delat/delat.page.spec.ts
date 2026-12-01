@@ -431,9 +431,6 @@ describe('DelatPage', () => {
     });
     page.querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!.click();
     await fixture.whenStable();
-    for (const section of page.querySelectorAll('[data-past-period]')) {
-      await openMenu(fixture, section);
-    }
     expect(text(page)).not.toContain('Avsluta');
     expect(text(page)).not.toContain('Ångra');
     expect(text(page)).not.toContain('inte avslutad');
@@ -454,17 +451,22 @@ describe('DelatPage', () => {
       return rendered;
     };
 
-    it('shows no notice when it is saved', async () => {
+    it('shows no notice when it is saved, and a button to save it again', async () => {
       const { page } = await opened(true);
-      expect(page.querySelector('[data-report-failed]')).toBeNull();
-      expect(page.querySelector('[data-past-period] [data-menu-trigger]')).not.toBeNull();
+      expect(page.querySelector('[data-report-missing]')).toBeNull();
+      // A plain button, not a ⋯ menu: a menu inside the animated card opens out of view.
+      expect(page.querySelector('[data-past-period] [data-menu-trigger]')).toBeNull();
+      expect(text(page.querySelector('[data-save-report]'))).toBe('Spara rapport igen');
     });
 
-    it('can be saved again, which clears the notice', async () => {
+    it('says calmly that none is saved yet, not that saving failed, and saves it', async () => {
       const { fixture, page } = await opened(false);
-      expect(text(page.querySelector('[data-report-failed]'))).toBe('Rapporten kunde inte sparas');
+      const missing = page.querySelector('[data-report-missing]');
+      expect(text(missing)).toBe('Ingen rapport sparad');
+      expect(missing?.closest('app-callout')).toBeNull();
+      expect(text(page)).not.toContain('kunde inte sparas');
 
-      await openMenu(fixture, page.querySelector('[data-past-period]')!);
+      expect(text(page.querySelector('[data-save-report]'))).toBe('Spara rapport');
       page.querySelector<HTMLButtonElement>('[data-save-report]')!.click();
       expect(callsTo(settlementStore, 'saveReport')).toEqual([['2026-10']]);
       settlementStore.settlement.set(
@@ -473,7 +475,15 @@ describe('DelatPage', () => {
         }),
       );
       await fixture.whenStable();
-      expect(page.querySelector('[data-report-failed]')).toBeNull();
+      expect(page.querySelector('[data-report-missing]')).toBeNull();
+    });
+
+    it('says so when saving fails', async () => {
+      const { fixture, page } = await opened(false);
+      settlementStore.failures['saveReport'] = new Error('disk full');
+      page.querySelector<HTMLButtonElement>('[data-save-report]')!.click();
+      await fixture.whenStable();
+      expect(text(page)).toContain('Rapporten kunde inte sparas.');
     });
   });
 
