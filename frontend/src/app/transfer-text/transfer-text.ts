@@ -3,7 +3,7 @@ import { transferParties } from '../balance-display';
 import { Names } from '../names';
 
 /**
- * _Att överföra: Partner → Jag_, or _Ni är kvitt_. The arrow is drawn (the bundled fonts have no
+ * _Att överföra: Partner → Jag_ (`short`: just the names and arrow), or _Ni är kvitt_. The arrow is drawn (the bundled fonts have no
  * → glyph, and the fallback font's sits low), set just above the middle of the lowercase
  * letters, and the two names stay on one line with it.
  */
@@ -11,7 +11,9 @@ import { Names } from '../names';
   selector: 'app-transfer-text',
   host: { 'data-transfer': '' },
   template: `@if (parties(); as p) {
-      Att överföra:
+      @if (!short()) {
+        Att överföra:
+      }
       <span class="whitespace-nowrap"
         >{{ p.from
         }}<svg
@@ -34,6 +36,7 @@ import { Names } from '../names';
 })
 export class TransferText {
   readonly balance = input.required<number>();
+  readonly short = input(false);
   private readonly names = inject(Names).names;
   protected readonly parties = computed(() => transferParties(this.balance(), this.names()));
 }
