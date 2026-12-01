@@ -25,8 +25,8 @@ export abstract class SettlementStore {
 
   /** States the balance as of a day (today when left out). */
   abstract setBalance(request: SetBalanceSettingRequest): Observable<SettlementResponse>;
-  /** Saves a past month's Excel report again, with the current figures. */
-  abstract saveReport(month: string): Observable<SettlementResponse>;
+  /** A past month's Excel report, built with the current figures. */
+  abstract downloadReport(month: string): Observable<Blob>;
 }
 
 @Injectable()
@@ -69,9 +69,7 @@ export class HttpSettlementStore extends SettlementStore {
     );
   }
 
-  saveReport(month: string): Observable<SettlementResponse> {
-    return this.changed(
-      this.http.post<SettlementResponse>(`/api/settlement/periods/${month}/report`, {}),
-    );
+  downloadReport(month: string): Observable<Blob> {
+    return this.http.get(`/api/settlement/periods/${month}/report`, { responseType: 'blob' });
   }
 }

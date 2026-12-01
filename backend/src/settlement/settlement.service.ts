@@ -23,7 +23,7 @@ export class SettlementService {
 
   /** The balance now, its settlement periods and every balance setting, worked out live (ADR 0008). */
   get(): SettlementResponse {
-    return this.withReports(this.replay());
+    return this.replay();
   }
 
   /**
@@ -34,20 +34,21 @@ export class SettlementService {
   async writePreviousMonthReport(): Promise<void> {
     const month = previousMonth(monthOfDay(this.clock.today()));
     try {
-      const period = this.withReports(this.replay()).periods.find((p) => p.month === month);
+      const period = this.replay().periods.find((p) => p.month === month);
       if (period) await this.reports.write(period);
     } catch (error) {
       this.logger.error(`Settlement report for ${month} failed: ${String(error)}`);
     }
   }
 
-  /** Writes the report of the past month `month` again, with the current figures. */
-  async saveReport(month: string): Promise<SettlementResponse> {
-    const replayed = this.replay();
-    const period = this.withReports(replayed).periods.find((p) => p.month === month && !p.current);
+  /**
+   * The Excel report of the past month `month` with the current figures, for download. Only
+   * builds the file: the scheduled rewrite of the previous month is the one writer (ADR 0020).
+   */
+  async downloadReport(month: string): Promise<{ fileName: string; data: Buffer }> {
+    const period = this.replay().periods.find((p) => p.month === month && !p.current);
     if (!period) throw new NoSuchPastPeriod(month);
-    await this.reports.write(period);
-    return this.withReports(replayed);
+    return { fileName: this.reports.fileName(month), data: await this.reports.build(period) };
   }
 
   /** Loads the facts and replays them (ADRs 0008, 0020); reads and writes nothing else. */
@@ -58,17 +59,6 @@ export class SettlementService {
       transactions: settings.length > 0 ? this.replayTransactions(earliestDay(settings)) : [],
       today: this.clock.today(),
     });
-  }
-
-  /** Marks which past months have a report on disk. */
-  private withReports(replayed: SettlementReplay): SettlementResponse {
-    return {
-      ...replayed,
-      periods: replayed.periods.map((period) => ({
-        ...period,
-        reportSaved: period.current ? null : this.reports.exists(period.month),
-      })),
-    };
   }
 
   /** Today as `YYYY-MM-DD`. */

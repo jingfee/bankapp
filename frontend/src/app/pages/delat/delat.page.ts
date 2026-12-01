@@ -307,20 +307,27 @@ interface SharedRow {
                       />
                     </app-disclosure>
                   }
-                  @if (period.reportSaved === false) {
-                    <p data-report-missing class="text-sm text-muted">Ingen rapport sparad</p>
-                  }
-                  <div class="flex">
+                  @if (!period.current) {
                     <button
                       type="button"
-                      data-save-report
-                      class="btn btn-secondary btn-sm"
+                      data-download-report
+                      class="flex w-full items-center gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-left"
                       [appOfflineDisabled]="saving()"
-                      (click)="saveReport(period)"
+                      (click)="downloadReport(period)"
                     >
-                      {{ period.reportSaved ? 'Spara rapport igen' : 'Spara rapport' }}
+                      <span
+                        class="rounded-md bg-positive/10 px-1.5 py-1 text-[10px] font-bold tracking-wide text-positive"
+                        >XLSX</span
+                      >
+                      <span class="flex min-w-0 flex-1 flex-col">
+                        <span class="text-sm font-medium">Ladda ner rapport</span>
+                        <span data-report-file class="truncate text-xs text-muted">{{
+                          reportFileName(period)
+                        }}</span>
+                      </span>
+                      <span class="text-muted" aria-hidden="true">↓</span>
                     </button>
-                  </div>
+                  }
                 }
               </section>
             }
@@ -776,8 +783,30 @@ export class DelatPage {
     this.itemsOpen.set(next);
   }
 
-  protected saveReport(period: SettlementPeriod): void {
-    this.run(this.settlementStore.saveReport(period.month), 'Rapporten kunde inte sparas.');
+  /** The name the report is downloaded as: `2026-10 Avräkning oktober 2026.xlsx`. */
+  protected reportFileName(period: SettlementPeriod): string {
+    return `${period.month} Avräkning ${this.monthName(period.month).toLowerCase()}.xlsx`;
+  }
+
+  /** Fetches the report with the bearer token, then hands the browser the file to save. */
+  protected downloadReport(period: SettlementPeriod): void {
+    this.saving.set(true);
+    this.error.set(null);
+    this.settlementStore.downloadReport(period.month).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = this.reportFileName(period);
+        link.click();
+        URL.revokeObjectURL(url);
+        this.saving.set(false);
+      },
+      error: (error: unknown) => {
+        this.error.set(saveFailureMessage(error, 'Rapporten kunde inte hämtas.'));
+        this.saving.set(false);
+      },
+    });
   }
 
   /** Sends a change to the periods and shows the answer, or `failure`. */

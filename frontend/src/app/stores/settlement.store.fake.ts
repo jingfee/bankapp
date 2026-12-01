@@ -24,7 +24,7 @@ export class FakeSettlementStore extends SettlementStore {
   setBalance(request: SetBalanceSettingRequest): Observable<SettlementResponse> {
     return this.recorder.reply('setBalance', request);
   }
-  saveReport(month: string): Observable<SettlementResponse> {
-    return this.recorder.reply('saveReport', month);
+  downloadReport(month: string): Observable<Blob> {
+    return this.recorder.reply('downloadReport', month);
   }
 }

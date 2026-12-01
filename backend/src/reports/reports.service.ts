@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { SettlementPeriod } from '@bankapp/shared';
@@ -21,16 +22,23 @@ export class ReportsService {
     return join(this.config.reportsDir, dir, file);
   }
 
-  exists(month: string): boolean {
-    return existsSync(this.path(month));
-  }
-
-  /** Writes the report of a past month, replacing an earlier one; throws when it cannot. */
-  async write(period: SettlementPeriod): Promise<void> {
+  /** The report of a month as an Excel file, built with the figures of `period`; writes nothing. */
+  async build(period: SettlementPeriod): Promise<Buffer> {
     const workbook = await buildSettlementWorkbook(period, this.wallClock(), {
       owner: this.config.ownerName,
       partner: this.config.partnerName,
     });
+    return Buffer.from(await workbook.xlsx.writeBuffer());
+  }
+
+  /** The report's file name, as it is saved and as it is downloaded. */
+  fileName(month: string): string {
+    return reportFileName(month).file;
+  }
+
+  /** Writes the report of a past month, replacing an earlier one; throws when it cannot. */
+  async write(period: SettlementPeriod): Promise<void> {
+    const data = await this.build(period);
     const file = this.path(period.month);
     // The reports hold personal data: readable by the app's user only.
     mkdirSync(join(file, '..'), { recursive: true, mode: 0o700 });
@@ -38,7 +46,7 @@ export class ReportsService {
     const partial = `${file}.${randomUUID()}.partial`;
     try {
       // Written under a temporary name, so a failed write never leaves a broken report.
-      await workbook.xlsx.writeFile(partial);
+      await writeFile(partial, data);
       chmodSync(partial, 0o600);
       renameSync(partial, file);
     } finally {

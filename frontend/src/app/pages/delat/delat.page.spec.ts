@@ -91,7 +91,6 @@ describe('DelatPage', () => {
   const period = (overrides: Partial<SettlementPeriod> = {}): SettlementPeriod => ({
     month: '2026-11',
     current: true,
-    reportSaved: null,
     carriedIn: 0,
     balanceSettings: [],
     items: [],
@@ -101,9 +100,9 @@ describe('DelatPage', () => {
     ...overrides,
   });
 
-  /** A past month, its report saved. */
+  /** A past month. */
   const past = (month: string, overrides: Partial<SettlementPeriod> = {}) =>
-    period({ month, current: false, reportSaved: true, ...overrides });
+    period({ month, current: false, ...overrides });
 
   const settlementOf = (overrides: Partial<SettlementResponse> = {}): SettlementResponse => ({
     balance: null,
@@ -473,54 +472,56 @@ describe('DelatPage', () => {
     expect(text(page)).not.toContain('Avsluta månad');
     expect(text(page)).not.toContain('Ångra');
     expect(text(page)).not.toContain('inte avslutad');
-    expect(page.querySelectorAll('[data-save-report]')).toHaveLength(1);
+    expect(page.querySelectorAll('[data-download-report]')).toHaveLength(1);
   });
 
   describe('the report of a past month', () => {
-    const opened = async (reportSaved: boolean) => {
+    const open = async (months: string[]) => {
       const rendered = await render({
         settlement: settlementOf({
-          periods: [period({ month: '2026-11' }), past('2026-10', { reportSaved })],
+          periods: [period({ month: '2026-11' }), ...months.map((m) => past(m))],
         }),
       });
-      rendered.page.querySelector<HTMLButtonElement>('[data-previous-month]')!.click();
-      await rendered.fixture.whenStable();
       return rendered;
     };
 
-    it('shows no notice when it is saved, and a button to save it again', async () => {
-      const { page } = await opened(true);
-      expect(page.querySelector('[data-report-missing]')).toBeNull();
-      // A plain button, not a ⋯ menu: a menu inside the animated card opens out of view.
-      expect(page.querySelector('[data-period-card] [data-menu-trigger]')).toBeNull();
-      expect(text(page.querySelector('[data-save-report]'))).toBe('Spara rapport igen');
-    });
-
-    it('says calmly that none is saved yet, not that saving failed, and saves it', async () => {
-      const { fixture, page } = await opened(false);
-      const missing = page.querySelector('[data-report-missing]');
-      expect(text(missing)).toBe('Ingen rapport sparad');
-      expect(missing?.closest('app-callout')).toBeNull();
-      expect(text(page)).not.toContain('kunde inte sparas');
-
-      expect(text(page.querySelector('[data-save-report]'))).toBe('Spara rapport');
-      page.querySelector<HTMLButtonElement>('[data-save-report]')!.click();
-      expect(callsTo(settlementStore, 'saveReport')).toEqual([['2026-10']]);
-      settlementStore.settlement.set(
-        settlementOf({
-          periods: [period({ month: '2026-11' }), past('2026-10')],
-        }),
+    it('is a link with the file name on a past month, and absent on the current month', async () => {
+      const { fixture, page } = await open(['2026-10']);
+      expect(page.querySelector('[data-download-report]')).toBeNull();
+      page.querySelector<HTMLButtonElement>('[data-previous-month]')!.click();
+      await fixture.whenStable();
+      expect(text(page.querySelector('[data-download-report]'))).toContain('Ladda ner rapport');
+      expect(text(page.querySelector('[data-report-file]'))).toBe(
+        '2026-10 Avräkning oktober 2026.xlsx',
       );
-      await fixture.whenStable();
-      expect(page.querySelector('[data-report-missing]')).toBeNull();
+      expect(text(page)).not.toContain('Spara rapport');
     });
 
-    it('says so when saving fails', async () => {
-      const { fixture, page } = await opened(false);
-      settlementStore.failures['saveReport'] = new Error('disk full');
-      page.querySelector<HTMLButtonElement>('[data-save-report]')!.click();
+    it('downloads the month as a file', async () => {
+      const { fixture, page } = await open(['2026-10']);
+      page.querySelector<HTMLButtonElement>('[data-previous-month]')!.click();
       await fixture.whenStable();
-      expect(text(page)).toContain('Rapporten kunde inte sparas.');
+      settlementStore.responses['downloadReport'] = new Blob(['x']);
+      const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');
+      const revoke = vi.spyOn(URL, 'revokeObjectURL').mockReturnValue();
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      page.querySelector<HTMLButtonElement>('[data-download-report]')!.click();
+      await fixture.whenStable();
+      expect(callsTo(settlementStore, 'downloadReport')).toEqual([['2026-10']]);
+      expect(create).toHaveBeenCalled();
+      expect(click).toHaveBeenCalled();
+      expect(revoke).toHaveBeenCalledWith('blob:report');
+      vi.restoreAllMocks();
+    });
+
+    it('says so when fetching it fails', async () => {
+      const { fixture, page } = await open(['2026-10']);
+      page.querySelector<HTMLButtonElement>('[data-previous-month]')!.click();
+      await fixture.whenStable();
+      settlementStore.failures['downloadReport'] = new Error('boom');
+      page.querySelector<HTMLButtonElement>('[data-download-report]')!.click();
+      await fixture.whenStable();
+      expect(text(page)).toContain('Rapporten kunde inte hämtas.');
     });
   });
 
