@@ -107,10 +107,10 @@ describe('BankerPage', () => {
     expect(page.textContent).not.toContain('Inga banker anslutna');
     const groups = Array.from(page.querySelectorAll('section[data-bank]')).map((group) => ({
       bank: group.querySelector('h2')?.textContent?.trim(),
-      accounts: Array.from(group.querySelectorAll('section > ul > li')).map((li) =>
+      accounts: Array.from(group.querySelectorAll('section > div > ul > li')).map((li) =>
         li.querySelector('[data-account-name]')?.textContent?.trim(),
       ),
-      types: Array.from(group.querySelectorAll('section > ul > li')).map(
+      types: Array.from(group.querySelectorAll('section > div > ul > li')).map(
         (li) => li.textContent?.match(/(Betalkonto|Sparkonto|Kortkonto)/)?.[1],
       ),
       count: group.querySelector('[data-account-count]')?.textContent?.trim(),
@@ -172,7 +172,7 @@ describe('BankerPage', () => {
         ),
       );
 
-      const [first, second] = Array.from(page.querySelectorAll('section > ul > li'));
+      const [first, second] = Array.from(page.querySelectorAll('section > div > ul > li'));
       expect(first?.querySelector('[data-balance]')?.textContent?.trim()).toBe(
         '−1\u00a0234,50\u00a0kr',
       );
@@ -439,9 +439,9 @@ describe('BankerPage', () => {
       expect(page.querySelector('[data-expiry]')?.textContent).toContain(
         'Kopplingen till Swedbank har gått ut. Kontona uppdateras inte längre.',
       );
-      expect(page.querySelector('section > ul > li [data-not-syncing]')?.textContent?.trim()).toBe(
-        'Uppdateras inte',
-      );
+      expect(
+        page.querySelector('section > div > ul > li [data-not-syncing]')?.textContent?.trim(),
+      ).toBe('Uppdateras inte');
       expect(page.querySelector('[data-days-left]')?.textContent?.trim()).toBe('Utgången');
       expect(page.querySelector('button[data-renew]')?.classList).toContain('btn-primary');
     });
@@ -481,7 +481,7 @@ describe('BankerPage', () => {
       expect(closed?.querySelector('h3')?.textContent?.trim()).toBe('Avslutade konton');
       expect(closed?.textContent).toContain('Gammalt konto');
       expect(closed?.textContent).toContain('Avslutat');
-      expect(page.querySelector('section[data-bank] > ul')?.textContent).not.toContain(
+      expect(page.querySelector('section[data-bank] > div > ul')?.textContent).not.toContain(
         'Gammalt konto',
       );
     });

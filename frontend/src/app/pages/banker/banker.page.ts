@@ -149,7 +149,7 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
       @if (failed()) {
         <app-read-failed>Kontona kunde inte hämtas. Försök igen senare.</app-read-failed>
       } @else if (!result) {
-        <div aria-busy="true" class="grid gap-4 lg:grid-cols-2">
+        <div aria-busy="true" class="grid gap-4">
           <app-skeleton shape="card" />
           <app-skeleton shape="card" />
         </div>
@@ -202,7 +202,7 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
             Uppdateringen kunde inte startas. Försök igen senare.
           </app-callout>
         }
-        <div class="stagger grid items-start gap-4 lg:grid-cols-2">
+        <div class="stagger @container grid gap-4">
           @for (group of result.banks; track group.bank) {
             <section
               [attr.data-bank]="group.bank"
@@ -224,13 +224,31 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
                   <button
                     type="button"
                     data-renew
-                    class="btn btn-sm btn-primary flex-none max-[419px]:order-last max-[419px]:w-full"
+                    class="btn btn-sm btn-primary flex-none max-[419px]:order-6 max-[419px]:w-full"
                     [appOfflineDisabled]="renewing()"
                     (click)="renew(group.bank, false)"
                   >
                     Förnya
                   </button>
                 }
+                <div
+                  data-validity
+                  [attr.data-status]="group.status"
+                  class="order-7 mt-1 w-full @min-[896px]:order-none @min-[896px]:mt-0 @min-[896px]:w-[260px]"
+                >
+                  <div class="flex items-baseline justify-between gap-3 text-sm">
+                    <span
+                      data-days-left
+                      [class.text-warning]="group.status !== 'active'"
+                      [class.text-muted]="group.status === 'active'"
+                      >{{ validityText(group) }}</span
+                    >
+                    <span class="text-muted">t.o.m. {{ validUntilText(group) }}</span>
+                  </div>
+                  <div class="meter mt-2" [class.meter-warning]="group.status !== 'active'">
+                    <span [style.width.%]="meterPercent(group)"></span>
+                  </div>
+                </div>
                 <app-menu [label]="'Fler val för ' + group.bank" data-bank-menu>
                   @if (group.status === 'active') {
                     <button
@@ -256,112 +274,113 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
                 </app-menu>
               </div>
 
-              <div data-validity [attr.data-status]="group.status">
-                <div class="flex items-baseline justify-between gap-3 text-sm">
-                  <span
-                    data-days-left
-                    [class.text-warning]="group.status !== 'active'"
-                    [class.text-muted]="group.status === 'active'"
-                    >{{ validityText(group) }}</span
-                  >
-                  <span class="text-muted">t.o.m. {{ validUntilText(group) }}</span>
-                </div>
-                <div class="meter mt-2" [class.meter-warning]="group.status !== 'active'">
-                  <span [style.width.%]="meterPercent(group)"></span>
-                </div>
-                @if (group.status === 'expired') {
-                  <app-callout data-expiry variant="danger" class="mt-3">
-                    Kopplingen till {{ group.bank }} har gått ut. Kontona uppdateras inte längre.
-                  </app-callout>
-                } @else if (group.status === 'expiring') {
-                  <app-callout data-expiry variant="warning" class="mt-3">
-                    Kopplingen till {{ group.bank }} går ut om {{ daysLeftText(group) }}.
-                  </app-callout>
-                }
-              </div>
+              @if (group.status === 'expired') {
+                <app-callout data-expiry variant="danger" class="-mt-1">
+                  Kopplingen till {{ group.bank }} har gått ut. Kontona uppdateras inte längre.
+                </app-callout>
+              } @else if (group.status === 'expiring') {
+                <app-callout data-expiry variant="warning" class="-mt-1">
+                  Kopplingen till {{ group.bank }} går ut om {{ daysLeftText(group) }}.
+                </app-callout>
+              }
 
-              <ul class="flex flex-col divide-y divide-line">
-                @for (account of group.accounts; track account.id) {
-                  <li
-                    class="flex flex-col gap-3 py-3 first:pt-0 last:pb-0"
-                    [attr.data-hidden-row]="account.hidden ? '' : null"
-                  >
-                    <div
-                      class="flex flex-col gap-1 min-[420px]:flex-row min-[420px]:items-start min-[420px]:justify-between min-[420px]:gap-3"
-                      [class.opacity-55]="account.hidden"
+              <div>
+                <div
+                  aria-hidden="true"
+                  class="hidden grid-cols-[minmax(0,1fr)_300px_88px_64px] gap-x-5 border-b border-line pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted @min-[896px]:grid"
+                >
+                  <span>Konto</span>
+                  <span>Andel</span>
+                  <span class="text-center">Sparkonto</span>
+                  <span class="text-center">Visas</span>
+                </div>
+                <ul class="flex flex-col divide-y divide-line">
+                  @for (account of group.accounts; track account.id) {
+                    <li
+                      class="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 @min-[896px]:grid @min-[896px]:grid-cols-[minmax(0,1fr)_300px_88px_64px] @min-[896px]:items-center @min-[896px]:gap-x-5 @min-[896px]:first:pt-3"
+                      [attr.data-hidden-row]="account.hidden ? '' : null"
                     >
-                      <span class="flex min-w-0 flex-col">
-                        <span data-account-name class="truncate font-medium">{{
-                          account.name
-                        }}</span>
-                        <span class="text-sm text-muted">
-                          {{ account.savings ? 'Sparkonto' : typeLabel(account.type) }} ·
-                          <span class="amount" data-balance>{{
-                            account.balance
-                              ? (account.balance.amount | money: account.balance.currency)
-                              : '–'
+                      <div
+                        class="flex flex-col gap-1 min-[420px]:flex-row min-[420px]:items-start min-[420px]:justify-between min-[420px]:gap-3 @min-[896px]:items-center @min-[896px]:gap-4"
+                        [class.opacity-55]="account.hidden"
+                      >
+                        <span class="flex min-w-0 flex-col">
+                          <span data-account-name class="truncate font-medium">{{
+                            account.name
                           }}</span>
+                          <span class="text-sm text-muted">
+                            {{ account.savings ? 'Sparkonto' : typeLabel(account.type) }} ·
+                            <span class="amount" data-balance>{{
+                              account.balance
+                                ? (account.balance.amount | money: account.balance.currency)
+                                : '–'
+                            }}</span>
+                          </span>
                         </span>
-                      </span>
-                      <span
-                        class="flex flex-col text-xs text-muted min-[420px]:flex-none min-[420px]:items-end"
+                        <span
+                          class="flex flex-col text-xs text-muted min-[420px]:flex-none min-[420px]:items-end"
+                        >
+                          <span data-synced>{{
+                            account.lastSyncedAt
+                              ? 'Uppdaterad ' + (account.lastSyncedAt | dateTime)
+                              : 'Inte uppdaterad ännu'
+                          }}</span>
+                          @if (group.status === 'expired') {
+                            <span class="text-warning" data-not-syncing>Uppdateras inte</span>
+                          }
+                        </span>
+                      </div>
+                      <div
+                        class="flex flex-wrap items-center justify-between gap-2 @min-[896px]:flex-nowrap"
                       >
-                        <span data-synced>{{
-                          account.lastSyncedAt
-                            ? 'Uppdaterad ' + (account.lastSyncedAt | dateTime)
-                            : 'Inte uppdaterad ännu'
-                        }}</span>
-                        @if (group.status === 'expired') {
-                          <span class="text-warning" data-not-syncing>Uppdateras inte</span>
-                        }
-                      </span>
-                    </div>
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        class="flex w-full flex-col gap-1.5 text-sm text-muted min-[420px]:w-auto min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-2"
-                      >
-                        Andel
-                        <app-share-control
-                          label="Andel"
-                          [fullWidth]="true"
-                          [value]="account.share"
-                          [disabled]="savingShare()"
-                          (changed)="setShare(account, $event)"
-                        />
-                      </span>
-                    </div>
-                    <div class="flex flex-col gap-2">
-                      <label
-                        class="flex items-center justify-between gap-3 text-sm"
-                        title="Följ bara saldot, transaktionerna visas inte"
-                      >
-                        <span>Följ som sparkonto</span>
-                        <input
-                          type="checkbox"
-                          role="switch"
-                          class="switch"
-                          data-toggle-savings
-                          [checked]="account.savings"
-                          [appOfflineDisabled]="togglingHidden()"
-                          (change)="setSavings(account.id, !account.savings)"
-                        />
-                      </label>
-                      <label class="flex items-center justify-between gap-3 text-sm">
-                        <span>Visas överallt</span>
-                        <input
-                          type="checkbox"
-                          role="switch"
-                          class="switch"
-                          data-toggle-hidden
-                          [checked]="!account.hidden"
-                          [appOfflineDisabled]="togglingHidden()"
-                          (change)="setHidden(account.id, !account.hidden)"
-                        />
-                      </label>
-                    </div>
-                  </li>
-                }
-              </ul>
+                        <span
+                          class="flex w-full flex-col gap-1.5 text-sm text-muted min-[420px]:w-auto min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-2 @min-[896px]:w-full"
+                        >
+                          <span class="@min-[896px]:hidden">Andel</span>
+                          <app-share-control
+                            label="Andel"
+                            [fullWidth]="true"
+                            [value]="account.share"
+                            [disabled]="savingShare()"
+                            (changed)="setShare(account, $event)"
+                          />
+                        </span>
+                      </div>
+                      <div class="flex flex-col gap-2 @min-[896px]:contents">
+                        <label
+                          class="flex items-center justify-between gap-3 text-sm @min-[896px]:justify-center"
+                          title="Följ bara saldot, transaktionerna visas inte"
+                        >
+                          <span class="@min-[896px]:sr-only">Följ som sparkonto</span>
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            class="switch"
+                            data-toggle-savings
+                            [checked]="account.savings"
+                            [appOfflineDisabled]="togglingHidden()"
+                            (change)="setSavings(account.id, !account.savings)"
+                          />
+                        </label>
+                        <label
+                          class="flex items-center justify-between gap-3 text-sm @min-[896px]:justify-center"
+                        >
+                          <span class="@min-[896px]:sr-only">Visas överallt</span>
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            class="switch"
+                            data-toggle-hidden
+                            [checked]="!account.hidden"
+                            [appOfflineDisabled]="togglingHidden()"
+                            (change)="setHidden(account.id, !account.hidden)"
+                          />
+                        </label>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </div>
               @if (group.closedAccounts.length > 0) {
                 <div data-closed-accounts>
                   <h3 class="card-title">Avslutade konton</h3>
