@@ -102,7 +102,21 @@ describe('SparandePage', () => {
 
   async function render(response: SavingsResponse = RESPONSE) {
     store.savingsAnswer.set(response);
-    store.manualSavingsAnswer.set({ accounts: [] });
+    store.manualSavingsAnswer.set({
+      accounts: [
+        {
+          id: 1,
+          name: 'Avanza ISK',
+          institution: 'Avanza',
+          closedOn: null,
+          entries: [{ id: 5, date: '2026-12-01', balance: 3000, netDeposits: 2000 }],
+          balance: 3000,
+          netDeposits: 2000,
+          growth: 1000,
+          growthApproximate: false,
+        },
+      ],
+    });
     const fixture = TestBed.createComponent(SparandePage);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
@@ -232,6 +246,66 @@ describe('SparandePage', () => {
       '1 dec',
     );
     expect(text('[data-account-row][data-key="manual-1"]')).toContain('Utveckling');
+  });
+
+  it('has one list of accounts, with no separate manual section and no entries on the page', async () => {
+    const { root } = await render();
+    expect(root.querySelector('[data-manual-savings]')).toBeNull();
+    expect(root.querySelector('[data-entry]')).toBeNull();
+    expect(root.querySelector('[data-accounts] [data-open-add-account]')).not.toBeNull();
+  });
+
+  it('puts a colour dot, Senast and the warning colour on a row with a reminder', async () => {
+    const { root, text } = await render({
+      ...RESPONSE,
+      reminders: [{ key: 'manual-1', name: 'Avanza ISK', month: '2026-11' }],
+    });
+    const row = '[data-account-row][data-key="manual-1"]';
+    expect(root.querySelector(`${row} i`)).not.toBeNull();
+    expect(text(`${row} [data-account-updated]`)).toBe('Senast 1 dec');
+    expect(root.querySelector(`${row} [data-account-updated]`)?.classList).toContain(
+      'text-warning',
+    );
+    const quiet = '[data-account-row][data-key="connected-1"] [data-account-updated]';
+    expect(root.querySelector(quiet)?.classList).not.toContain('text-warning');
+  });
+
+  it('opens the account history from the row, and + Ny notering opens the entry form', async () => {
+    const { root, click } = await render();
+    const row = '[data-account-row][data-key="manual-1"]';
+    await click(`${row} [data-account-open]`);
+    expect(root.ownerDocument.querySelector('[data-history-sheet]')).not.toBeNull();
+    expect(root.ownerDocument.querySelector('[data-entry]')).not.toBeNull();
+    root.ownerDocument.querySelector<HTMLElement>('[data-history-done]')!.click();
+    await click(`${row} [data-new-entry]`);
+    expect(root.ownerDocument.querySelector('[data-entry-form]')).not.toBeNull();
+    expect(root.ownerDocument.querySelector('[data-history-sheet]')).toBeNull();
+  });
+
+  it('opens a closed account in the same sheet, without + Ny notering', async () => {
+    const { root, click } = await render();
+    await click('[data-closed-accounts] [data-disclosure-toggle]');
+    const row = '[data-account-row][data-key="manual-2"]';
+    expect(root.querySelector(`${row} [data-new-entry]`)).toBeNull();
+    expect(root.querySelector(`${row} [data-account-open]`)).not.toBeNull();
+  });
+
+  it('colours Utveckling green when it grew and red when it fell, with a plus sign when positive', async () => {
+    const { root, text } = await render({
+      ...RESPONSE,
+      accounts: [
+        RESPONSE.accounts[0]!,
+        account('manual-1', 'Avanza ISK', { growth: -50, growthPercent: -2.5 }),
+      ],
+    });
+    const grew = '[data-account-row][data-key="connected-1"] [data-account-growth] .amount';
+    const fell = '[data-account-row][data-key="manual-1"] [data-account-growth] .amount';
+    expect(text(grew)).toContain('+200');
+    expect(text(grew)).toContain('(+25 %)');
+    expect(root.querySelector(grew)?.classList).toContain('text-positive');
+    expect(root.querySelector(fell)?.classList).toContain('text-danger');
+    expect(text(fell)).not.toContain('+');
+    expect(root.querySelector('[data-total-growth]')?.classList).toContain('text-positive');
   });
 
   it('shows a reminder for a manual account not updated in the month that ended', async () => {
