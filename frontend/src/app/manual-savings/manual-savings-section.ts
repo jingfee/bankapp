@@ -35,12 +35,12 @@ import { saveFailureMessage } from '../offline/offline.service';
   template: `
     <section data-manual-savings class="card flex flex-col gap-4 p-4 sm:p-5">
       <div class="flex items-center justify-between gap-3">
-        <h2 class="card-title">Manuella sparkonton</h2>
+        <h2 class="card-title min-w-0">Manuella sparkonton</h2>
         <button
           type="button"
           data-open-add-account
           appOfflineDisabled
-          class="btn btn-sm btn-secondary"
+          class="btn btn-sm btn-secondary h-auto min-h-9 shrink-0 py-2 leading-tight"
           (click)="openAdd()"
         >
           <app-icon name="plus" [size]="16" />
