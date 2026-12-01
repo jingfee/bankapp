@@ -4,8 +4,8 @@ import { Names } from '../names';
 
 /**
  * _Att överföra: Partner → Jag_, or _Ni är kvitt_. The arrow is drawn (the bundled fonts have no
- * → glyph, and the fallback font's sits low), set a little above the lowercase letters, nearer the
- * middle of the capitals, and the two names stay on one line with it.
+ * → glyph, and the fallback font's sits low), set just above the middle of the lowercase
+ * letters, and the two names stay on one line with it.
  */
 @Component({
   selector: 'app-transfer-text',
@@ -16,7 +16,7 @@ import { Names } from '../names';
         >{{ p.from
         }}<svg
           aria-hidden="true"
-          class="mx-1 inline-block size-[1em] align-[-0.07em]"
+          class="mx-1 inline-block size-[1em] align-[-0.16em]"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
