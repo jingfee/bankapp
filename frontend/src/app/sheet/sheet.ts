@@ -10,12 +10,10 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { trapFocus } from '../focus-trap';
 import { Icon } from '../icon/icon';
 import { registerOverlay } from '../overlays';
 import { lockPageScroll } from '../scroll-lock';
-
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 export type SheetSize = 'dialog' | 'small' | 'panel';
 
@@ -55,7 +53,7 @@ export type SheetSize = 'dialog' | 'small' | 'panel';
       [class.modal-sheet]="!entered() && size() !== 'panel'"
       [class.sheet]="!entered() && size() === 'panel'"
       (animationend)="$event.target === $event.currentTarget && entered.set(true)"
-      (keydown)="trapFocus($event)"
+      (keydown)="trapTab($event, dialog)"
       class="bg-surface-1 border-line-strong fixed z-50 flex flex-col border outline-none"
       [class]="shell()"
     >
@@ -116,6 +114,9 @@ export class Sheet implements OnInit {
   private readonly opener = document.activeElement;
   private readonly overlay = registerOverlay();
 
+  /** Keeps Tab and Shift+Tab inside the sheet. */
+  protected readonly trapTab = trapFocus;
+
   protected shell(): string {
     switch (this.size()) {
       case 'panel':
@@ -155,24 +156,5 @@ export class Sheet implements OnInit {
 
   protected dismiss(): void {
     if (this.dismissible()) this.closed.emit();
-  }
-
-  /** Keeps Tab and Shift+Tab inside the sheet. */
-  protected trapFocus(event: KeyboardEvent): void {
-    if (event.key !== 'Tab') return;
-    const focusable = Array.from(
-      this.dialog().nativeElement.querySelectorAll<HTMLElement>(FOCUSABLE),
-    );
-    const first = focusable.at(0);
-    const last = focusable.at(-1);
-    if (first === undefined || last === undefined) return;
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || active === this.dialog().nativeElement)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
   }
 }

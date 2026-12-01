@@ -103,6 +103,38 @@
     }
   }
 
+  /* A month in the month picker's grid. */
+  .month-option {
+    height: 46px;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    background: var(--color-surface-2);
+    font-size: 14px;
+    font-weight: 500;
+    text-transform: capitalize;
+  }
+  .month-option:hover:not(:disabled) {
+    border-color: var(--color-line-strong);
+  }
+  .month-option:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .month-option-current {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+    color: var(--color-accent);
+  }
+  .month-option-current:hover:not(:disabled) {
+    border-color: var(--color-accent);
+  }
+  .month-option[aria-pressed='true'],
+  .month-option[aria-pressed='true']:hover {
+    border-color: transparent;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: 600;
+  }
+
   /* Cards */
   .card {
     background: var(--color-surface-1);

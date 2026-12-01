@@ -5,7 +5,8 @@ import {
   type ChartTip,
 } from '../../chart-card/chart-card';
 import { shortDate } from '../../formatting/short-date.pipe';
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
+import { MonthPicker } from '../../month-picker/month-picker';
 import { RouterLink } from '@angular/router';
 import {
   CATEGORY_PALETTE,
@@ -159,6 +160,7 @@ function bars<T extends { id: number; name: string; total: number }>(
   selector: 'app-overview-page',
   imports: [
     TransferText,
+    MonthPicker,
     ReadFailed,
     OfflineDisabled,
     ChartCard,
@@ -183,8 +185,14 @@ function bars<T extends { id: number; name: string; total: number }>(
         >
           ‹
         </button>
-        <h1 data-month class="page-title text-center whitespace-nowrap capitalize">
-          {{ monthTitle() }}
+        <h1 data-month class="page-title whitespace-nowrap">
+          <app-month-picker
+            [month]="month()"
+            [current]="currentMonth"
+            [first]="firstMonth()"
+            (picked)="show($event)"
+            >{{ monthTitle() }}</app-month-picker
+          >
         </h1>
         <button
           type="button"
@@ -681,7 +689,7 @@ export class OverviewPage {
     return `Kopplingen till ${group.bank} går ut om ${days === 1 ? '1 dag' : `${days} dagar`}.`;
   });
 
-  private readonly currentMonth = monthOf(new Date());
+  protected readonly currentMonth = monthOf(new Date());
   protected readonly month = signal(this.currentMonth);
   private readonly names = inject(Names).names;
   /** Min andel, Partnerns andel and Hela beloppet, by OWNER_NAME and PARTNER_NAME when set. */
@@ -716,6 +724,13 @@ export class OverviewPage {
   protected readonly overview = computed<OverviewResponse | null>(
     () => this.overviewRead.value() ?? null,
   );
+  /** Where the data starts, for the month picker; kept while another month loads. */
+  protected readonly firstMonth = linkedSignal<OverviewResponse | null, string | null>({
+    source: this.overview,
+    // Data saved before the server sent it has none (ADR 0018).
+    computation: (overview, previous) =>
+      overview === null ? (previous?.value ?? null) : (overview.firstMonth ?? null),
+  });
   protected readonly openCategory = signal<number | null>(null);
   protected readonly openSubcategory = signal<number | null>(null);
   private readonly subRead = this.overviewStore.subcategoryTransactions(
@@ -1019,7 +1034,11 @@ export class OverviewPage {
   protected go(by: number): void {
     const next = shiftMonth(this.month(), by);
     if (next > this.currentMonth) return;
-    this.month.set(next);
+    this.show(next);
+  }
+
+  protected show(month: string): void {
+    this.month.set(month);
     this.reset();
   }
 

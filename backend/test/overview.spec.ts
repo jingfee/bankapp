@@ -84,12 +84,30 @@ describe('overview of a month', () => {
     const body = await overview('2026-11');
     expect(body).toEqual({
       month: '2026-11',
+      firstMonth: null,
       totals: { income: 0, spending: 0, net: 0 },
       previous: { income: 0, spending: 0, net: 0 },
       categories: [],
       uncategorised: 0,
       spendingByDay: { current: Array(30).fill(0), previous: Array(31).fill(0) },
       savings: { subcategoryId: ids.get('Sparande & investeringar'), current: 0, previous: 0 },
+    });
+  });
+
+  describe('the first month with data', () => {
+    it('is the month of the earliest transaction, whichever month is asked for', async () => {
+      store(-100, '2026-11-03', 'Livsmedel');
+      store(-100, '2025-03-31', null);
+
+      expect((await overview('2026-11')).firstMonth).toBe('2025-03');
+      expect((await overview('2024-01')).firstMonth).toBe('2025-03');
+    });
+
+    it('leaves out a hidden account', async () => {
+      store(-100, '2025-03-31', 'Livsmedel');
+      db.update(accounts).set({ hidden: true }).where(eq(accounts.id, 1)).run();
+
+      expect((await overview('2026-11')).firstMonth).toBeNull();
     });
   });
 

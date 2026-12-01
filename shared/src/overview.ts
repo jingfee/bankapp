@@ -64,6 +64,8 @@ export interface OverviewSpendingByDay {
 /** Response body of `GET /api/overview?month=YYYY-MM&view=`; `view` defaults to `full`. */
 export interface OverviewResponse {
   month: string;
+  /** The month (`YYYY-MM`) of the earliest transaction shown anywhere, or null when there is none. */
+  firstMonth: string | null;
   totals: OverviewTotals;
   /** The same totals for the month before. */
   previous: OverviewTotals;
