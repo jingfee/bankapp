@@ -282,7 +282,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
   .acc-head span { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .acc-head span:nth-child(n+3) { text-align: center; }
   .acc-cell, .acc-cell:first-child { padding: 12px 0; border-top: 1px solid var(--line); }
-  .acc-head + .acc-cell { border-top: 0; }
+  .acc-head + .acc-cell { border-top: 0; padding-top: 12px; }
   .acc-cell .nlbl { display: none; }
   .acc-cell .sw { justify-content: center; }
   .acc-cell .top-line { justify-content: flex-start; gap: 16px; }
@@ -357,14 +357,18 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .chip[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 14%, var(--s2)); border-color: color-mix(in srgb, var(--c) 45%, transparent); color: var(--ink); }
 .chip[aria-pressed="true"] i { background: var(--c); }
 .chip.all { padding: 0 11px; }
-.srow { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: baseline; padding: 14px 0; }
+.srow { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: baseline; padding: 14px 12px; margin: 0 -12px; border-radius: 14px; cursor: pointer; }
+.srow:hover { background: var(--s2); }
+.srow.hover { background: var(--s2); }
+.srow + .srow { border-top: 1px solid var(--line); }
+.srow.hover + .srow, .srow:hover + .srow { border-top-color: transparent; }
 .srow .dot { grid-column: 1; grid-row: 1; width: 10px; height: 10px; border-radius: 50%; align-self: center; }
 .srow .nm { grid-column: 2; grid-row: 1; min-width: 0; font-weight: 500; font-size: 15px; }
 .srow .bal2 { grid-column: 3; grid-row: 1; font-size: 17px; text-align: right; white-space: nowrap; }
 .srow .meta { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--muted); }
 .srow .acts { grid-column: 2 / -1; grid-row: 3; display: flex; gap: 8px; margin-top: 6px; }
 @container pg (min-width: 720px) {
-  .srow { grid-template-columns: 10px minmax(0, 1fr) minmax(0, 1.5fr) 130px 170px; align-items: center; }
+  .srow { grid-template-columns: 10px minmax(0, 1fr) minmax(0, 1.5fr) 130px 140px; align-items: center; }
   .srow .meta { grid-column: 3; grid-row: 1; }
   .srow .acts { grid-column: 5; grid-row: 1; margin: 0; justify-content: flex-end; }
   .srow .bal2 { grid-column: 4; }
@@ -662,7 +666,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
         <li>På kontoraderna visas utveckling bara när den finns. Ett vanligt sparkonto visar bara saldo och när det uppdaterades.</li>
         <li>Diagrammet får <b>konto-chips</b> med flerval, i samma färg som ytorna i diagrammet, plus "Alla". Prova att klicka på dem. Valet sparas inte: sidan öppnas alltid med alla konton.</li>
         <li><b>En kontolista</b>: alla sparkonton är manuella, så Konton och Manuella sparkonton slås ihop. Varje rad har "Ny notering" och visar när kontot senast noterades.</li>
-        <li>Noteringarna flyttar till en <b>historik per konto</b> (ark från ›): ett litet diagram och noteringar grupperade per år, där bara innevarande år är utfällt. Insatt står kvar på varje notering i historiken.</li>
+        <li>Noteringarna flyttar till en <b>historik per konto</b>. Man öppnar den genom att klicka var som helst på kontoraden, som får en hover-yta på skrivbord (visas på första raden). "+ Ny notering" är den enda knappen på raden. Historiken har ett litet diagram och noteringar grupperade per år, där bara innevarande år är utfällt. Insatt står kvar på varje notering i historiken.</li>
       </ul>
     </div>
   </div>
@@ -672,7 +676,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
   </div>
   <div class="details">
     <figure>
-      <figcaption>Kontohistorik <span>ark från ›</span></figcaption>
+      <figcaption>Kontohistorik <span>öppnas från kontoraden</span></figcaption>
       <div class="frame" style="border-radius:24px">
         <div class="sheet">
           <div class="sheet-grip"></div>
@@ -1053,34 +1057,34 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
     <section class="card p" style="display:flex;flex-direction:column;gap:4px">
       <div class="row between" style="margin-bottom:6px"><h2 class="card-title">Konton</h2><button class="btn btn-secondary btn-sm">+ Lägg till sparkonto</button></div>
-      <ul class="divide">
-        <li class="srow">
+      <ul>
+        <li class="srow hover">
           <span class="dot" style="background:#8b5cf6"></span>
           <span class="nm">ISK <span class="small muted" style="font-weight:400">· Avanza</span></span>
           <span class="meta"><span>Utveckling <span class="pos amount">+28 900 kr (+15,8 %)</span></span><span class="warn">Senast 28 okt</span></span>
           <span class="amount bal2">212 400 kr</span>
-          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
+          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button></span>
         </li>
         <li class="srow">
           <span class="dot" style="background:#0ea5e9"></span>
           <span class="nm">Fondkonto <span class="small muted" style="font-weight:400">· Swedbank</span></span>
           <span class="meta"><span>Utveckling <span class="pos amount">+12 380 kr (+9,1 %)</span></span><span>Senast 28 nov</span></span>
           <span class="amount bal2">148 900 kr</span>
-          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
+          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button></span>
         </li>
         <li class="srow">
           <span class="dot" style="background:#10b981"></span>
           <span class="nm">Sparkonto <span class="small muted" style="font-weight:400">· Swedbank</span></span>
           <span class="meta"><span>Senast 28 nov</span></span>
           <span class="amount bal2">85 000 kr</span>
-          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
+          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button></span>
         </li>
         <li class="srow">
           <span class="dot" style="background:#f59e0b"></span>
           <span class="nm">Buffert <span class="small muted" style="font-weight:400">· Handelsbanken</span></span>
           <span class="meta"><span>Senast 30 nov</span></span>
           <span class="amount bal2">40 000 kr</span>
-          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
+          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button></span>
         </li>
       </ul>
       <button class="disc" style="border-top:1px solid var(--line)"><span>Avslutade konton<span class="count">1</span></span><span class="chev"></span></button>
