@@ -167,8 +167,8 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .callout.warning { border-color: color-mix(in srgb, var(--warning) 30%, transparent); background: color-mix(in srgb, var(--warning) 8%, transparent); }
 .callout .grow { flex: 1; min-width: 0; }
 .stat { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.stat .amount { font-size: 17px; }
-@container pg (min-width: 640px) { .stat .amount { font-size: 21px; } }
+.stat > .amount { font-size: 17px; }
+@container pg (min-width: 640px) { .stat > .amount { font-size: 21px; } }
 .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
 .disc { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; font-weight: 500; font-size: 14px; }
 .disc .count { color: var(--muted); font-weight: 400; margin-left: 6px; }
@@ -179,7 +179,6 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .mtitle { display: inline-flex; align-items: center; gap: 2px; padding: 4px 10px; border-radius: 12px; font-family: var(--font-display); font-size: 28px; font-weight: 600; letter-spacing: -0.025em; white-space: nowrap; }
 .frame.desk .mtitle { font-size: 30px; }
 .mtitle:hover { background: var(--s2); }
-.mtitle .chev { width: 9px; height: 9px; margin-left: 10px; color: var(--muted); }
 .mstep.small .mtitle { font-size: 17px; letter-spacing: 0; padding: 4px 8px; border-radius: 10px; }
 .mstep.small .ib { width: 32px; height: 32px; font-size: 20px; border-radius: 10px; }
 
@@ -187,9 +186,9 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .chart { display: flex; flex-direction: column; gap: 12px; }
 .chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .chart-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.plot { display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: 150px 20px; }
+.plot { display: grid; grid-template-columns: 62px minmax(0, 1fr); grid-template-rows: 150px 20px; }
 @container pg (min-width: 640px) { .plot { grid-template-rows: 190px 20px; } }
-.yax { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--muted); padding-right: 8px; text-align: right; }
+.yax { white-space: nowrap; display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--muted); padding-right: 8px; text-align: right; }
 .area { position: relative; border-bottom: 1px solid var(--line-strong); background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% 33.33%; }
 .area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .xax { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); padding-top: 4px; }
@@ -207,8 +206,12 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .net-box { display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: 14px; background: var(--s2); border: 1px solid var(--line); min-width: 0; }
 .net-box .amount { font-size: 17px; }
 .net-sav { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: var(--s2); border: 1px solid var(--line); font-size: 14px; }
+.only-wide { display: none; }
 @container pg (min-width: 720px) {
-  .net { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 24px; padding: 20px; }
+  .only-wide { display: flex !important; }
+  .only-narrow { display: none !important; }
+  .net-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .net { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); column-gap: 24px; padding: 20px; }
   .net-main { justify-content: center; }
   .net-sav { grid-column: 2; }
   .net-main { grid-row: span 2; }
@@ -249,6 +252,10 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .item .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .item .grow b { font-weight: 400; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.report-link { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--s2); border: 1px solid var(--line); }
+.report-link .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.report-link b { font-weight: 500; font-size: 14px; }
+.xls { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--positive); background: color-mix(in srgb, var(--positive) 12%, transparent); border-radius: 6px; padding: 4px 5px; }
 .ratio { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .ratio .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ratio .amount { font-size: 20px; }
@@ -267,10 +274,18 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 }
 .acc-cells { display: flex; flex-direction: column; }
 .acc-cell { display: flex; flex-direction: column; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
-.acc-cell:first-child { border-top: 0; padding-top: 0; }
+.acc-head + .acc-cell { border-top: 0; padding-top: 0; }
+.acc-head { display: none; }
 @container pg (min-width: 720px) {
-  .acc-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
-  .acc-cell, .acc-cell:first-child { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--s2); }
+  .acc-head, .acc-cell { display: grid; grid-template-columns: minmax(0, 1fr) 300px 88px 64px; column-gap: 20px; align-items: center; }
+  .acc-head { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .acc-head span { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .acc-head span:nth-child(n+3) { text-align: center; }
+  .acc-cell, .acc-cell:first-child { padding: 12px 0; border-top: 1px solid var(--line); }
+  .acc-head + .acc-cell { border-top: 0; }
+  .acc-cell .nlbl { display: none; }
+  .acc-cell .sw { justify-content: center; }
+  .acc-cell .top-line { justify-content: flex-start; gap: 16px; }
 }
 .acc-cell .top-line { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .sw { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
@@ -281,28 +296,51 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 /* ---------- Bolån ---------- */
 .parts-head, .part { display: grid; align-items: center; }
 .parts-head { display: none; }
-.part { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; gap: 10px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.part { position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
 .part:first-of-type { border-top: 0; }
-.part .name { grid-column: 1 / 3; font-weight: 600; font-size: 15px; }
-.part .menu { grid-column: 3; grid-row: 1; }
+.part .name { grid-column: 1 / -1; font-weight: 600; font-size: 15px; padding-right: 40px; }
+.part .menu { position: absolute; top: 8px; right: 0; }
 .part .cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .part .lbl { font-size: 12px; color: var(--muted); }
-.part .val { font-size: 15px; font-weight: 500; white-space: nowrap; }
+.part .val { font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.part .val.amount { white-space: nowrap; }
 .part .val.amount { font-weight: 600; }
 .part .val .pill { margin-left: 6px; vertical-align: 1px; }
 .part .prompt { grid-column: 1 / -1; }
 .prompt-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 9%, var(--s2)); padding: 8px 8px 8px 12px; font-size: 14px; }
 @container pg (min-width: 760px) {
-  .parts-head, .part { grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr) minmax(0, 1.35fr) 34px; column-gap: 14px; }
+  .parts-head, .part { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.2fr) 34px; column-gap: 16px; }
   .parts-head { display: grid; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
   .parts-head span { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .parts-head .r, .part .r { text-align: right; }
   .part { padding: 12px 0; }
   .part .name { grid-column: auto; }
-  .part .menu { grid-column: auto; grid-row: auto; }
+  .part .name { padding-right: 0; }
+  .part .menu { position: static; }
   .part .lbl { display: none; }
   .part .r .val { text-align: right; }
 }
+.ents { display: flex; flex-direction: column; }
+.ent-head { display: none; }
+.ent { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 34px; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
+.ent-head + .ent { border-top: 0; }
+.ent .ed { grid-column: 1 / 4; font-weight: 500; }
+.ent .em { grid-column: 4; grid-row: 1; }
+.ent .ev { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ent .lbl { font-size: 12px; color: var(--muted); }
+.ent .amount { font-size: 14px; white-space: nowrap; }
+@container pg (min-width: 560px) {
+  .ent-head, .ent { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)) 34px; column-gap: 12px; }
+  .ent-head { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .ent-head span { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: right; }
+  .ent-head span:first-child { text-align: left; }
+  .ent { padding: 9px 0; }
+  .ent .ed { grid-column: auto; font-weight: 400; }
+  .ent .em { grid-column: auto; grid-row: auto; }
+  .ent .ev { text-align: right; }
+  .ent .lbl { display: none; }
+}
+.sheet { container: pg / inline-size; }
 .entries { width: 100%; border-collapse: collapse; font-size: 14px; }
 .entries th { text-align: right; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0 0 8px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .entries th:first-child, .entries td:first-child { text-align: left; padding-left: 0; }
@@ -320,17 +358,16 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .chip[aria-pressed="true"] i { background: var(--c); }
 .chip.all { padding: 0 11px; }
 .srow { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: baseline; padding: 14px 0; }
-.srow .dot { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
-.srow .nm { font-weight: 500; font-size: 15px; }
-.srow .bal2 { font-size: 17px; text-align: right; }
-.srow .meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--muted); }
-.srow .acts { grid-column: 2 / -1; display: flex; gap: 8px; margin-top: 6px; }
+.srow .dot { grid-column: 1; grid-row: 1; width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+.srow .nm { grid-column: 2; grid-row: 1; min-width: 0; font-weight: 500; font-size: 15px; }
+.srow .bal2 { grid-column: 3; grid-row: 1; font-size: 17px; text-align: right; white-space: nowrap; }
+.srow .meta { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.srow .acts { grid-column: 2 / -1; grid-row: 3; display: flex; gap: 8px; margin-top: 6px; }
 @container pg (min-width: 720px) {
-  .srow { grid-template-columns: 10px minmax(0, 1.4fr) minmax(0, 1.6fr) auto auto; align-items: center; }
-  .srow .meta { grid-column: auto; }
-  .srow .acts { grid-column: auto; margin: 0; }
-  .srow .bal2 { grid-column: 4; grid-row: 1; }
-  .srow .acts { grid-column: 5; grid-row: 1; justify-content: flex-end; min-width: 150px; }
+  .srow { grid-template-columns: 10px minmax(0, 1fr) minmax(0, 1.5fr) 130px 170px; align-items: center; }
+  .srow .meta { grid-column: 3; grid-row: 1; }
+  .srow .acts { grid-column: 5; grid-row: 1; margin: 0; justify-content: flex-end; }
+  .srow .bal2 { grid-column: 4; }
 }
 
 /* ---------- Sheets / popovers (detail components) ---------- */
@@ -348,6 +385,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .mgrid button:hover:not(:disabled) { border-color: var(--line-strong); }
 .mgrid button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
 .mgrid button:disabled { opacity: .3; cursor: default; }
+.mgrid button.now:not([aria-pressed="true"]) { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); }
 .mgrid button .st { position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; }
 .mgrid button .st.ok { background: var(--positive); }
 .mgrid button .st.miss { background: var(--warning); }
@@ -396,9 +434,9 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       <ul>
         <li><b>En kolumn, ett mellanrum.</b> Inga sidokolumner, så kanterna linjerar alltid och ingenting sträcks ut.</li>
         <li>Netto blir <b>liggande</b> på breda skärmar: siffran och stapeln till vänster, In/Ut och Varav sparande till höger. Samma kort staplas på mobil.</li>
-        <li>Avräkning blir en <b>tunn rad</b> under Netto. Den länkar till Delat <b>för samma månad</b> som visas här.</li>
+        <li>Avräkning blir en <b>tredje ruta bredvid In och Ut</b> på skrivbord, i samma storlek. På mobil är den en tunn rad under Netto. Båda länkar till Delat <b>för samma månad</b> som visas här.</li>
         <li>Konton hamnar sist som ett rutnät med tre brickor per rad på skrivbord och en lista på mobil. Det tar lite höjd.</li>
-        <li>Månadsrubriken går att klicka på och öppnar en <b>månadsväljare</b> (se Delat) för att hoppa direkt till en månad.</li>
+        <li>Månadsrubriken går att klicka på, utan ikon, och öppnar <b>månadsväljaren</b> nedan. Det är samma komponent som på Delat.</li>
       </ul>
     </div>
   </div>
@@ -418,8 +456,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
     <figure>
       <figcaption>Förslag <span>skrivbord, schematiskt</span></figcaption>
       <div class="wire">
-        <div class="wb" style="height:90px">Netto, liggande: siffra + stapel | In · Ut · Varav sparande</div>
-        <div class="wb" style="height:28px">⇄ Avräkning (en rad, går till Delat för samma månad)</div>
+        <div class="wb" style="height:90px">Netto, liggande: siffra + stapel | In · Ut · Avräkning, Varav sparande under</div>
         <div class="wb" style="height:80px">Diagram</div>
         <div class="wb" style="height:110px">Utgifter per kategori</div>
         <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px"><div class="wb" style="height:30px">Konto</div><div class="wb" style="height:30px">Konto</div><div class="wb" style="height:30px">Konto</div></div>
@@ -430,6 +467,15 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
   <div class="frames">
     <figure><figcaption>Förslag <span>skrivbord, 1024 px innehållsyta</span></figcaption><div class="wrap"><div class="frame desk" data-w="1024" data-mock="overview"></div></div></figure>
     <figure><figcaption>Förslag <span>mobil, 375 px</span></figcaption><div class="wrap"><div class="frame phone" data-w="375" data-mock="overview"></div></div></figure>
+  </div>
+  <div class="details">
+    <figure>
+      <figcaption>Månadsväljare <span>samma på Översikt och Delat, klickbar</span></figcaption>
+      <div class="frame" style="border-radius:20px">
+        <div class="ctx-title">Popover under rubriken på skrivbord, ark på mobil</div>
+        <div class="picker" data-picker data-target="overview"></div>
+      </div>
+    </figure>
   </div>
 </section>
 
@@ -450,8 +496,9 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       <h3>Förslaget</h3>
       <ul>
         <li>Saldokortet blir ett <b>vanligt kort</b>, med samma ytor som resten av appen. "Ställ in saldo" flyttar upp i kortets huvud.</li>
-        <li>Perioderna byts mot <b>ett periodkort med månadsstegare</b>, likadan som på startsidan. Pågående månad visar "Saldo nu", stängd månad visar utgående saldo och "Spara rapport".</li>
-        <li>Klickar man på månadsrubriken öppnas en <b>månadsväljare</b>: år med pilar och tolv månader i rutnät. Samma komponent används på startsidan. På Delat visar en prick om rapporten är sparad eller saknas, så man hittar luckor direkt.</li>
+        <li>Perioderna byts mot <b>ett periodkort med månadsstegare</b>, likadan som på startsidan. Bara periodkortet byter månad. Saldot överst är alltid dagens. Pågående månad visar "Saldo nu", en avslutad månad visar utgående saldo.</li>
+        <li>Klickar man på månadsrubriken (utan ikon) öppnas <b>månadsväljaren</b>: år med pilar och tolv månader i rutnät. Samma komponent som på Översikt.</li>
+        <li><b>"Spara rapport" försvinner.</b> En avslutad månad får i stället länken <b>Ladda ner rapport</b>, som skapar Excel-filen med dagens siffror när man klickar. Förra månadens fil skrivs fortfarande om efter varje schemalagd synk (ADR 0020). Pågående månad har ingen rapport.</li>
         <li>Startsidans avräkning länkar till <code>/delat?manad=2026-11</code>, alltså samma månad.</li>
         <li>Hushållsandel blir en <b>enradig sammanfattning</b> ("60/40 sedan 1 mar 2025") med knappen Ändra. Reglage och historik ligger i ett ark som öppnas därifrån.</li>
       </ul>
@@ -465,20 +512,8 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
     <figure>
       <figcaption>Månadsväljare <span>klickbar, prova</span></figcaption>
       <div class="frame" style="border-radius:20px">
-        <div class="ctx-title">Öppnas från månadsrubriken, som popover på skrivbord och ark på mobil</div>
-        <div class="picker" id="picker">
-          <div class="picker-head">
-            <button class="ib" data-year="-1" aria-label="Föregående år">‹</button>
-            <b data-year-label>2026</b>
-            <button class="ib" data-year="1" aria-label="Nästa år">›</button>
-          </div>
-          <div class="mgrid" data-months></div>
-          <div class="picker-foot">
-            <span><span class="lg"><i style="background:var(--positive)"></i>Rapport sparad</span><span class="lg"><i style="background:var(--warning)"></i>Saknas</span><span class="lg"><i style="background:var(--accent)"></i>Pågår</span></span>
-            <button class="btn btn-ghost btn-sm" data-today>Denna månad</button>
-          </div>
-        </div>
-      </div>
+        <div class="ctx-title">Samma komponent som på Översikt</div>
+        <div class="picker" data-picker data-target="delat"></div>      </div>
     </figure>
     <figure>
       <figcaption>Ändra hushållsandel <span>ark från "Ändra"</span></figcaption>
@@ -508,8 +543,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
   <div class="open-q">
     <h3>Att bestämma</h3>
     <ul>
-      <li>Ska stegaren på Delat ligga i periodkortet (som här) eller som sidrubrik, som på startsidan? I kortet blir det tydligt att saldot överst inte beror på månaden.</li>
-      <li>Ska "Spara rapport" också gå att nå direkt från månadsväljaren, för månader där rapporten saknas?</li>
+      <li>Nedladdning finns inte i dag: rapporterna sparas bara i <code>REPORTS_DIR</code> på servern. Det behövs en ny GET-väg som skapar filen och skickar den. Om den skapar filen färskt varje gång behövs knappen "spara igen" inte heller för äldre månader. Ska nedladdningen också skriva om filen i <code>REPORTS_DIR</code>, eller bara skicka den?</li>
     </ul>
   </div>
 </section>
@@ -529,7 +563,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       <h3>Förslaget</h3>
       <ul>
         <li><b>En bank per rad</b>, i full bredd. Bankens huvud samlar namn, kopplingens giltighet med mätare och menyn på en rad.</li>
-        <li>Kontona ligger i ett <b>eget rutnät inne i kortet</b>, två eller tre per rad beroende på bredd, som rutor med samma höjd. En bank med ett konto blir en låg rad i stället för ett högt smalt kort.</li>
+        <li>Kontona blir <b>en rad per konto</b> på skrivbord: namn, typ och saldo till vänster, sedan Andel och de två reglagen i egna kolumner. Kolumnrubrikerna står en gång per bank. Kortet fyller bredden med innehåll och blir bara så högt som antalet konton kräver, utan tomma ytor.</li>
         <li>Mobil är oförändrad: samma markup, staplad lista med avdelare.</li>
         <li>Ett alternativ är att behålla två kolumner med "masonry" (<code>columns: 2</code>). Det fyller luckorna men gör läsordningen oförutsägbar, så jag föreslår inte det.</li>
       </ul>
@@ -548,9 +582,9 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
     <figure>
       <figcaption>Förslag <span>skrivbord, schematiskt</span></figcaption>
       <div class="wire">
-        <div class="wb" style="height:110px">Swedbank · giltighet ━━━ ⋯<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;flex:1"><div class="wb"></div><div class="wb"></div><div class="wb"></div></div></div>
-        <div class="wb" style="height:80px">Coop Mastercard · giltighet ━━━ ⋯<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;flex:1"><div class="wb"></div></div></div>
-        <div class="wb" style="height:80px">Handelsbanken · giltighet ━━━ ⋯<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;flex:1"><div class="wb"></div><div class="wb"></div></div></div>
+        <div class="wb" style="height:110px">Swedbank · giltighet ━━━ ⋯ (3 kontorader)<div style="display:grid;grid-template-columns:1fr;gap:4px;margin-top:8px"><div class="wb" style="height:12px"></div><div class="wb" style="height:12px"></div><div class="wb" style="height:12px"></div></div></div>
+        <div class="wb" style="height:80px">Coop Mastercard · giltighet ━━━ ⋯ (1 rad)<div style="display:grid;grid-template-columns:1fr;gap:4px;margin-top:8px"><div class="wb" style="height:12px"></div></div></div>
+        <div class="wb" style="height:80px">Handelsbanken · giltighet ━━━ ⋯ (2 rader)<div style="display:grid;grid-template-columns:1fr;gap:4px;margin-top:8px"><div class="wb"></div><div class="wb" style="height:12px"></div></div></div>
       </div>
     </figure>
   </div>
@@ -575,9 +609,10 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
     <div class="notes fix">
       <h3>Förslaget</h3>
       <ul>
-        <li>Diagrammet visar bara <b>Kvarvarande skuld</b> och har bara periodväljaren kvar. Månader med en notering får en liten prick på stapeln.</li>
+        <li>Diagrammet visar bara <b>Kvarvarande skuld</b> och har bara periodväljaren kvar.</li>
+        <li>Kolumnen "Ränta denna månad" tas bort. Räntan per månad syns redan i rutan Beräknad månadsbetalning.</li>
         <li>Lånedelar blir en <b>tabell</b> på skrivbord: en kolumn per värde, etiketterna en gång i tabellhuvudet och värdena i ljus text med tabellsiffror. På mobil blir varje del ett rutnät med två kolumner: liten grå etikett, värdet under. Samma ordning och samma radbrytningar för alla delar.</li>
-        <li>Noteringar blir också en <b>tabell</b> (Datum | Del 1 | Del 2 | Del 3) med bara de <b>tre senaste</b>. "Visa alla" öppnar ett ark grupperat per år, där äldre år är hopfällda.</li>
+        <li>Noteringar visar bara de <b>tre senaste</b>. På skrivbord är de en tabell (Datum | Del 1 | Del 2 | Del 3). På mobil blir varje notering ett eget block: datumet överst och delarna i tre kolumner under, så inget behöver rullas i sidled. "Visa alla" öppnar ett ark grupperat per år, där äldre år är hopfällda.</li>
       </ul>
     </div>
   </div>
@@ -594,16 +629,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
           <h3>Bolånenoteringar</h3>
           <div>
             <div class="year">2026 <span class="sm muted" style="font-family:var(--font-sans);font-weight:400">5 noteringar</span></div>
-            <div class="tbl-scroll"><table class="entries">
-              <thead><tr><th>Datum</th><th>Del 1</th><th>Del 2</th><th>Del 3</th><th></th></tr></thead>
-              <tbody>
-                <tr><td>3 nov</td><td class="amount">1 150 000</td><td class="amount">900 000</td><td class="amount">600 000</td><td class="m"><span class="dots">···</span></td></tr>
-                <tr><td>1 aug</td><td class="amount">1 154 500</td><td class="amount">903 600</td><td class="amount">602 400</td><td class="m"><span class="dots">···</span></td></tr>
-                <tr><td>15 jun</td><td class="amount">1 156 000</td><td class="amount">904 800</td><td class="amount">603 200</td><td class="m"><span class="dots">···</span></td></tr>
-                <tr><td>2 apr</td><td class="amount">1 159 000</td><td class="amount">907 200</td><td class="amount">604 800</td><td class="m"><span class="dots">···</span></td></tr>
-                <tr><td>8 jan</td><td class="amount">1 163 500</td><td class="amount">910 800</td><td class="amount">607 200</td><td class="m"><span class="dots">···</span></td></tr>
-              </tbody>
-            </table></div>
+            <div class="ents"><div class="ent-head"><span>Datum</span><span>Del 1</span><span>Del 2</span><span>Del 3</span><span></span></div><div class="ent"><span class="ed">3 nov</span><span class="ev"><span class="lbl">Del 1</span><span class="amount">1 150 000</span></span><span class="ev"><span class="lbl">Del 2</span><span class="amount">900 000</span></span><span class="ev"><span class="lbl">Del 3</span><span class="amount">600 000</span></span><span class="dots em">···</span></div><div class="ent"><span class="ed">1 aug</span><span class="ev"><span class="lbl">Del 1</span><span class="amount">1 154 500</span></span><span class="ev"><span class="lbl">Del 2</span><span class="amount">903 600</span></span><span class="ev"><span class="lbl">Del 3</span><span class="amount">602 400</span></span><span class="dots em">···</span></div><div class="ent"><span class="ed">15 jun</span><span class="ev"><span class="lbl">Del 1</span><span class="amount">1 156 000</span></span><span class="ev"><span class="lbl">Del 2</span><span class="amount">904 800</span></span><span class="ev"><span class="lbl">Del 3</span><span class="amount">603 200</span></span><span class="dots em">···</span></div><div class="ent"><span class="ed">2 apr</span><span class="ev"><span class="lbl">Del 1</span><span class="amount">1 159 000</span></span><span class="ev"><span class="lbl">Del 2</span><span class="amount">907 200</span></span><span class="ev"><span class="lbl">Del 3</span><span class="amount">604 800</span></span><span class="dots em">···</span></div><div class="ent"><span class="ed">8 jan</span><span class="ev"><span class="lbl">Del 1</span><span class="amount">1 163 500</span></span><span class="ev"><span class="lbl">Del 2</span><span class="amount">910 800</span></span><span class="ev"><span class="lbl">Del 3</span><span class="amount">607 200</span></span><span class="dots em">···</span></div></div>
           </div>
           <div class="divide">
             <button class="disc" style="width:100%"><span>2025<span class="count">6 noteringar</span></span><span class="chev"></span></button>
@@ -613,13 +639,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       </div>
     </figure>
   </div>
-  <div class="open-q">
-    <h3>Att bestämma</h3>
-    <ul>
-      <li>Ska kolumnen "Ränta denna mån" vara kvar i tabellen, eller räcker summan i rutan Beräknad månadsbetalning?</li>
-      <li>Ska pricken för en notering i diagrammet gå att klicka på (öppna/ändra noteringen), eller bara visas i verktygstipset?</li>
-    </ul>
-  </div>
+  
 </section>
 
 <!-- ======================================================= SPARANDE -->
@@ -640,9 +660,9 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       <ul>
         <li>Rutorna blir <b>Saldo</b> och <b>Utveckling</b> (kronor och procent). Insatt visas inte. Utvecklingsrutan döljs helt om inget konto har insättningar angivna.</li>
         <li>På kontoraderna visas utveckling bara när den finns. Ett vanligt sparkonto visar bara saldo och när det uppdaterades.</li>
-        <li>Diagrammet får <b>konto-chips</b> med flerval, i samma färg som ytorna i diagrammet, plus "Alla". Prova att klicka på dem.</li>
-        <li><b>En kontolista</b>: manuella konton ligger bland de andra, märkta "Manuellt", med "Ny notering" direkt på raden.</li>
-        <li>Noteringarna flyttar till en <b>historik per konto</b> (ark från ›): ett litet diagram och noteringar grupperade per år, där bara innevarande år är utfällt.</li>
+        <li>Diagrammet får <b>konto-chips</b> med flerval, i samma färg som ytorna i diagrammet, plus "Alla". Prova att klicka på dem. Valet sparas inte: sidan öppnas alltid med alla konton.</li>
+        <li><b>En kontolista</b>: alla sparkonton är manuella, så Konton och Manuella sparkonton slås ihop. Varje rad har "Ny notering" och visar när kontot senast noterades.</li>
+        <li>Noteringarna flyttar till en <b>historik per konto</b> (ark från ›): ett litet diagram och noteringar grupperade per år, där bara innevarande år är utfällt. Insatt står kvar på varje notering i historiken.</li>
       </ul>
     </div>
   </div>
@@ -657,7 +677,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
         <div class="sheet">
           <div class="sheet-grip"></div>
           <div class="row between" style="align-items:flex-start">
-            <div><h3>ISK Avanza</h3><p class="sm muted">Manuellt sparkonto</p></div>
+            <div><h3>ISK</h3><p class="sm muted">Avanza</p></div>
             <span class="dots">···</span>
           </div>
           <div class="row" style="gap:24px">
@@ -687,14 +707,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       </div>
     </figure>
   </div>
-  <div class="open-q">
-    <h3>Att bestämma</h3>
-    <ul>
-      <li>Ska valet av konton i diagrammet sparas på enheten, som vyvalet på startsidan?</li>
-      <li>Ska anslutna sparkonton också få historikarket (saldot månad för månad från synken), så att alla rader beter sig likadant?</li>
-      <li>Insatt finns kvar i historiken, eftersom det är det man skriver in. Ska det döljas där också?</li>
-    </ul>
-  </div>
+  
 </section>
 
 </div>
@@ -705,7 +718,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
     <div class="ph">
       <div class="mstep">
         <button class="ib" aria-label="Föregående månad">‹</button>
-        <button class="mtitle">November 2026<span class="chev"></span></button>
+        <button class="mtitle">November 2026</button>
         <button class="ib" aria-label="Nästa månad">›</button>
       </div>
       <div class="segmented"><button aria-pressed="true">Mitt</button><button>Kims</button><button>Hela hushållet</button></div>
@@ -722,11 +735,12 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       <div class="net-boxes">
         <a class="net-box"><span class="row between"><span class="eyebrow">In</span><span class="muted">›</span></span><span class="amount">38 500 kr</span><span class="small muted">+1 200 kr mot okt</span></a>
         <a class="net-box"><span class="row between"><span class="eyebrow">Ut</span><span class="muted">›</span></span><span class="amount">30 080 kr</span><span class="small muted">−950 kr mot okt</span></a>
+        <a class="net-box only-wide"><span class="row between"><span class="eyebrow">Avräkning</span><span class="muted">›</span></span><span class="amount">1 240 kr</span><span class="small muted">Kim → dig</span></a>
       </div>
       <a class="net-sav"><span>Varav sparande</span><span class="row" style="gap:8px"><span class="amount" style="font-size:15px">3 000 kr</span><span class="muted">›</span></span></a>
     </section>
 
-    <a class="settle">
+    <a class="settle only-narrow">
       <span class="settle-badge">⇄</span>
       <span class="grow">
         <span class="row" style="gap:8px; flex-wrap:wrap"><span class="eyebrow">Avräkning</span><span class="anno">→ /delat?manad=2026-11</span></span>
@@ -807,10 +821,10 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
           <div class="period-head">
             <div class="mstep small">
               <button class="ib" aria-label="Föregående månad">‹</button>
-              <button class="mtitle">November 2026<span class="chev"></span></button>
+              <button class="mtitle">November 2026</button>
               <button class="ib" aria-label="Nästa månad">›</button>
             </div>
-            <span class="pill pill-neutral">Stängd</span>
+            <span class="pill pill-neutral">Avslutad</span>
           </div>
           <dl class="dl">
             <dt>Ingående saldo</dt><dd class="amount">320 kr</dd>
@@ -827,7 +841,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
               <li class="item"><span class="cicon" style="background:#f59e0b">M</span><span class="grow"><b>Willys</b><span class="small muted">16 nov · 862 kr · Hushåll</span></span><span class="amount sm">345 kr</span></li>
             </ul>
           </div>
-          <div class="row" style="flex-wrap:wrap; gap:8px"><button class="btn btn-secondary btn-sm">Spara rapport</button><span class="small muted">Ingen rapport sparad</span></div>
+          <a class="report-link" data-report><span class="xls">XLSX</span><span class="grow"><b>Ladda ner rapport</b><span class="small muted">Delat november 2026.xlsx</span></span><span class="muted">↓</span></a>
         </section>
       </div>
 
@@ -869,24 +883,24 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
         <div class="validity"><div class="row"><span class="muted">142 dagar kvar</span><span class="muted">t.o.m. 22 apr 2027</span></div><div class="meter"><span style="width:79%"></span></div></div>
         <span class="dots">···</span>
       </div>
-      <ul class="acc-cells">
+      <ul class="acc-cells"><li class="acc-head"><span>Konto</span><span>Andel</span><span>Sparkonto</span><span>Visas</span></li>
         <li class="acc-cell">
           <div class="top-line"><span><b style="font-weight:500">Lönekonto</b><br><span class="sm muted">Betalkonto · <span class="amount">24 310 kr</span></span></span><span class="small muted">07:12</span></div>
-          <div class="share-line">Andel<div class="segmented sm"><button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button><button>Kim</button></div></div>
-          <div class="sw">Följ som sparkonto<span class="switch"></span></div>
-          <div class="sw">Visas överallt<span class="switch on"></span></div>
+          <div class="share-line"><span class="nlbl">Andel</span><div class="segmented sm"><button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button><button>Kim</button></div></div>
+          <div class="sw"><span class="nlbl">Följ som sparkonto</span><span class="switch"></span></div>
+          <div class="sw"><span class="nlbl">Visas överallt</span><span class="switch on"></span></div>
         </li>
         <li class="acc-cell">
           <div class="top-line"><span><b style="font-weight:500">Räkningskonto</b><br><span class="sm muted">Betalkonto · <span class="amount">6 870 kr</span></span></span><span class="small muted">07:12</span></div>
-          <div class="share-line">Andel<div class="segmented sm"><button>Alex</button><button>50/50</button><button aria-pressed="true">Hushåll</button><button>Kim</button></div></div>
-          <div class="sw">Följ som sparkonto<span class="switch"></span></div>
-          <div class="sw">Visas överallt<span class="switch on"></span></div>
+          <div class="share-line"><span class="nlbl">Andel</span><div class="segmented sm"><button>Alex</button><button>50/50</button><button aria-pressed="true">Hushåll</button><button>Kim</button></div></div>
+          <div class="sw"><span class="nlbl">Följ som sparkonto</span><span class="switch"></span></div>
+          <div class="sw"><span class="nlbl">Visas överallt</span><span class="switch on"></span></div>
         </li>
         <li class="acc-cell">
-          <div class="top-line"><span><b style="font-weight:500">Fondkonto</b><br><span class="sm muted">Sparkonto · <span class="amount">148 900 kr</span></span></span><span class="small muted">07:12</span></div>
-          <div class="share-line">Andel<div class="segmented sm"><button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button><button>Kim</button></div></div>
-          <div class="sw">Följ som sparkonto<span class="switch on"></span></div>
-          <div class="sw">Visas överallt<span class="switch on"></span></div>
+          <div class="top-line"><span><b style="font-weight:500">e-sparkonto</b><br><span class="sm muted">Sparkonto · <span class="amount">12 500 kr</span></span></span><span class="small muted">07:12</span></div>
+          <div class="share-line"><span class="nlbl">Andel</span><div class="segmented sm"><button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button><button>Kim</button></div></div>
+          <div class="sw"><span class="nlbl">Följ som sparkonto</span><span class="switch"></span></div>
+          <div class="sw"><span class="nlbl">Visas överallt</span><span class="switch on"></span></div>
         </li>
       </ul>
     </section>
@@ -899,12 +913,12 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
         <button class="btn btn-primary btn-sm">Förnya</button>
         <span class="dots">···</span>
       </div>
-      <ul class="acc-cells">
+      <ul class="acc-cells"><li class="acc-head"><span>Konto</span><span>Andel</span><span>Sparkonto</span><span>Visas</span></li>
         <li class="acc-cell">
           <div class="top-line"><span><b style="font-weight:500">Coop Mastercard</b><br><span class="sm muted">Kortkonto · <span class="amount">−4 382 kr</span></span></span><span class="small muted">07:12</span></div>
-          <div class="share-line">Andel<div class="segmented sm"><button>Alex</button><button>50/50</button><button aria-pressed="true">Hushåll</button><button>Kim</button></div></div>
-          <div class="sw">Följ som sparkonto<span class="switch"></span></div>
-          <div class="sw">Visas överallt<span class="switch on"></span></div>
+          <div class="share-line"><span class="nlbl">Andel</span><div class="segmented sm"><button>Alex</button><button>50/50</button><button aria-pressed="true">Hushåll</button><button>Kim</button></div></div>
+          <div class="sw"><span class="nlbl">Följ som sparkonto</span><span class="switch"></span></div>
+          <div class="sw"><span class="nlbl">Visas överallt</span><span class="switch on"></span></div>
         </li>
       </ul>
     </section>
@@ -916,18 +930,18 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
         <div class="validity"><div class="row"><span class="muted">61 dagar kvar</span><span class="muted">t.o.m. 31 jan 2027</span></div><div class="meter"><span style="width:34%"></span></div></div>
         <span class="dots">···</span>
       </div>
-      <ul class="acc-cells">
+      <ul class="acc-cells"><li class="acc-head"><span>Konto</span><span>Andel</span><span>Sparkonto</span><span>Visas</span></li>
         <li class="acc-cell">
           <div class="top-line"><span><b style="font-weight:500">Hushållskonto</b><br><span class="sm muted">Betalkonto · <span class="amount">3 940 kr</span></span></span><span class="small muted">07:11</span></div>
-          <div class="share-line">Andel<div class="segmented sm"><button>Alex</button><button>50/50</button><button aria-pressed="true">Hushåll</button><button>Kim</button></div></div>
-          <div class="sw">Följ som sparkonto<span class="switch"></span></div>
-          <div class="sw">Visas överallt<span class="switch on"></span></div>
+          <div class="share-line"><span class="nlbl">Andel</span><div class="segmented sm"><button>Alex</button><button>50/50</button><button aria-pressed="true">Hushåll</button><button>Kim</button></div></div>
+          <div class="sw"><span class="nlbl">Följ som sparkonto</span><span class="switch"></span></div>
+          <div class="sw"><span class="nlbl">Visas överallt</span><span class="switch on"></span></div>
         </li>
         <li class="acc-cell">
           <div class="top-line"><span><b style="font-weight:500">Allkonto</b><br><span class="sm muted">Betalkonto · <span class="amount">1 205 kr</span></span></span><span class="small muted">07:11</span></div>
-          <div class="share-line">Andel<div class="segmented sm"><button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button><button>Kim</button></div></div>
-          <div class="sw">Följ som sparkonto<span class="switch"></span></div>
-          <div class="sw">Visas överallt<span class="switch on"></span></div>
+          <div class="share-line"><span class="nlbl">Andel</span><div class="segmented sm"><button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button><button>Kim</button></div></div>
+          <div class="sw"><span class="nlbl">Följ som sparkonto</span><span class="switch"></span></div>
+          <div class="sw"><span class="nlbl">Visas överallt</span><span class="switch on"></span></div>
         </li>
       </ul>
     </section>
@@ -956,13 +970,10 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
               <rect x="4" y="12" width="17" height="108"></rect><rect x="29" y="19" width="17" height="101"></rect><rect x="54" y="26" width="17" height="94"></rect><rect x="79" y="33" width="17" height="87"></rect><rect x="104" y="40" width="17" height="80"></rect><rect x="129" y="47" width="17" height="73"></rect><rect x="154" y="54" width="17" height="66"></rect><rect x="179" y="61" width="17" height="59"></rect><rect x="204" y="68" width="17" height="52"></rect><rect x="229" y="75" width="17" height="45"></rect><rect x="254" y="82" width="17" height="38"></rect><rect x="279" y="89" width="17" height="31"></rect>
             </g>
           </svg>
-          <svg viewBox="0 0 300 120" aria-hidden="true" preserveAspectRatio="none" style="pointer-events:none">
-            <g fill="#ffd37a"><ellipse cx="12.5" cy="6" rx="2.2" ry="3"></ellipse><ellipse cx="137.5" cy="41" rx="2.2" ry="3"></ellipse><ellipse cx="187.5" cy="55" rx="2.2" ry="3"></ellipse><ellipse cx="287.5" cy="83" rx="2.2" ry="3"></ellipse></g>
-          </svg>
         </div>
         <div class="xax"><span>dec</span><span>mar</span><span>jun</span><span>sep</span><span>nov</span></div>
       </div>
-      <div class="legend"><span><i style="background:#6366f1"></i>Kvarvarande skuld</span><span><i style="background:#ffd37a;width:7px;height:7px;border-radius:50%"></i>Bolånenotering</span></div>
+      <div class="legend"><span><i style="background:#6366f1"></i>Kvarvarande skuld</span></div>
     </section>
 
     <section class="card p" style="display:flex;flex-direction:column;gap:14px">
@@ -971,14 +982,13 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
         <div class="row" style="gap:8px; flex-wrap:wrap"><button class="btn btn-secondary btn-sm">+ Ny bolånenotering</button><button class="btn btn-secondary btn-sm">+ Lägg till lånedel</button></div>
       </div>
       <div>
-        <div class="parts-head"><span>Lånedel</span><span class="r">Skuld</span><span class="r">Ränta</span><span class="r">Amortering</span><span class="r">Ränta nov</span><span>Räntejustering</span><span>Villkorsändring</span><span></span></div>
+        <div class="parts-head"><span>Lånedel</span><span class="r">Skuld</span><span class="r">Ränta</span><span class="r">Amortering/mån</span><span>Räntejustering</span><span>Villkorsändring</span><span></span></div>
         <div class="part">
           <span class="name">Del 1 · 3 mån</span>
           <span class="cell r"><span class="lbl">Skuld</span><span class="val amount">1 150 000 kr</span></span>
           <span class="cell r"><span class="lbl">Ränta</span><span class="val">3,12 %</span></span>
           <span class="cell r"><span class="lbl">Amortering/mån</span><span class="val amount">1 500 kr</span></span>
-          <span class="cell r"><span class="lbl">Ränta nov</span><span class="val amount">2 990 kr</span></span>
-          <span class="cell"><span class="lbl">Räntejustering</span><span class="val acc">15 dec<span class="pill pill-accent">om 14 d</span></span></span>
+          <span class="cell"><span class="lbl">Räntejustering</span><span class="val acc">15 dec 2026 <span class="pill pill-accent">om 14 d</span></span></span>
           <span class="cell"><span class="lbl">Villkorsändring</span><span class="val">15 dec 2027</span></span>
           <span class="menu dots">···</span>
           <div class="prompt"><div class="prompt-box"><span>Dags att ange ny ränta för Del 1</span><button class="btn btn-secondary btn-sm">Ny ränta</button></div></div>
@@ -988,7 +998,6 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
           <span class="cell r"><span class="lbl">Skuld</span><span class="val amount">900 000 kr</span></span>
           <span class="cell r"><span class="lbl">Ränta</span><span class="val">2,89 %</span></span>
           <span class="cell r"><span class="lbl">Amortering/mån</span><span class="val amount">1 200 kr</span></span>
-          <span class="cell r"><span class="lbl">Ränta nov</span><span class="val amount">2 168 kr</span></span>
           <span class="cell"><span class="lbl">Räntejustering</span><span class="val">1 jun 2027</span></span>
           <span class="cell"><span class="lbl">Villkorsändring</span><span class="val">1 jun 2027</span></span>
           <span class="menu dots">···</span>
@@ -998,7 +1007,6 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
           <span class="cell r"><span class="lbl">Skuld</span><span class="val amount">600 000 kr</span></span>
           <span class="cell r"><span class="lbl">Ränta</span><span class="val">3,45 %</span></span>
           <span class="cell r"><span class="lbl">Amortering/mån</span><span class="val amount">800 kr</span></span>
-          <span class="cell r"><span class="lbl">Ränta nov</span><span class="val amount">1 725 kr</span></span>
           <span class="cell"><span class="lbl">Räntejustering</span><span class="val">1 sep 2029</span></span>
           <span class="cell"><span class="lbl">Villkorsändring</span><span class="val">1 sep 2029</span></span>
           <span class="menu dots">···</span>
@@ -1009,16 +1017,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
     <section class="card p" style="display:flex;flex-direction:column;gap:10px">
       <div class="row between"><h2 class="card-title">Noteringar</h2><span class="small muted">14 totalt</span></div>
-      <div class="tbl-scroll">
-        <table class="entries">
-          <thead><tr><th>Datum</th><th>Del 1</th><th>Del 2</th><th>Del 3</th><th></th></tr></thead>
-          <tbody>
-            <tr><td>3 nov 2026</td><td class="amount">1 150 000</td><td class="amount">900 000</td><td class="amount">600 000</td><td class="m"><span class="dots">···</span></td></tr>
-            <tr><td>1 aug 2026</td><td class="amount">1 154 500</td><td class="amount">903 600</td><td class="amount">602 400</td><td class="m"><span class="dots">···</span></td></tr>
-            <tr><td>15 jun 2026</td><td class="amount">1 156 000</td><td class="amount">904 800</td><td class="amount">603 200</td><td class="m"><span class="dots">···</span></td></tr>
-          </tbody>
-        </table>
-      </div>
+      <div class="ents"><div class="ent-head"><span>Datum</span><span>Del 1</span><span>Del 2</span><span>Del 3</span><span></span></div><div class="ent"><span class="ed">3 nov 2026</span><span class="ev"><span class="lbl">Del 1</span><span class="amount">1 150 000</span></span><span class="ev"><span class="lbl">Del 2</span><span class="amount">900 000</span></span><span class="ev"><span class="lbl">Del 3</span><span class="amount">600 000</span></span><span class="dots em">···</span></div><div class="ent"><span class="ed">1 aug 2026</span><span class="ev"><span class="lbl">Del 1</span><span class="amount">1 154 500</span></span><span class="ev"><span class="lbl">Del 2</span><span class="amount">903 600</span></span><span class="ev"><span class="lbl">Del 3</span><span class="amount">602 400</span></span><span class="dots em">···</span></div><div class="ent"><span class="ed">15 jun 2026</span><span class="ev"><span class="lbl">Del 1</span><span class="amount">1 156 000</span></span><span class="ev"><span class="lbl">Del 2</span><span class="amount">904 800</span></span><span class="ev"><span class="lbl">Del 3</span><span class="amount">603 200</span></span><span class="dots em">···</span></div></div>
       <a class="link">Visa alla 14 noteringar →</a>
     </section>
   </div>
@@ -1027,10 +1026,10 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
 <template id="m-sparande">
   <div class="pg">
     <div class="ph"><h1 class="ph-title">Sparande</h1></div>
-    <div class="callout warning"><span class="grow">ISK Avanza är inte uppdaterat i november</span><button class="link">Ny notering →</button></div>
+    <div class="callout warning"><span class="grow">ISK är inte uppdaterat i november</span><button class="link">Ny notering →</button></div>
     <section class="tiles">
       <div class="stat"><span class="eyebrow">Saldo</span><span class="amount">486 300 kr</span></div>
-      <div class="stat"><span class="eyebrow">Utveckling</span><span class="amount pos">≈ +41 280 kr</span><span class="small muted">≈ +11,9 % · ISK och fondkonto</span></div>
+      <div class="stat"><span class="eyebrow">Utveckling</span><span class="amount pos">+41 280 kr</span><span class="small muted">+11,9 % · ISK och fondkonto</span></div>
     </section>
 
     <section class="card p chart" data-savings-chart>
@@ -1040,10 +1039,10 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       </div>
       <div class="chips" role="group" aria-label="Konton i diagrammet">
         <button class="chip all" data-all>Alla</button>
-        <button class="chip" data-acc="0" aria-pressed="true" style="--c:#8b5cf6"><i></i>ISK Avanza</button>
+        <button class="chip" data-acc="0" aria-pressed="true" style="--c:#8b5cf6"><i></i>ISK</button>
         <button class="chip" data-acc="1" aria-pressed="true" style="--c:#0ea5e9"><i></i>Fondkonto</button>
-        <button class="chip" data-acc="2" aria-pressed="false" style="--c:#10b981"><i></i>Sparkonto</button>
-        <button class="chip" data-acc="3" aria-pressed="false" style="--c:#f59e0b"><i></i>Buffert</button>
+        <button class="chip" data-acc="2" aria-pressed="true" style="--c:#10b981"><i></i>Sparkonto</button>
+        <button class="chip" data-acc="3" aria-pressed="true" style="--c:#f59e0b"><i></i>Buffert</button>
       </div>
       <div class="plot">
         <div class="yax" data-yax><span></span><span></span><span></span><span>0</span></div>
@@ -1057,31 +1056,31 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
       <ul class="divide">
         <li class="srow">
           <span class="dot" style="background:#8b5cf6"></span>
-          <span><span class="nm">ISK Avanza</span> <span class="pill pill-neutral" style="margin-left:4px">Manuellt</span></span>
-          <span class="meta"><span>Utveckling <span class="pos amount">+28 900 kr</span> (+15,8 %)</span><span class="warn">Senast 28 okt</span></span>
+          <span class="nm">ISK <span class="small muted" style="font-weight:400">· Avanza</span></span>
+          <span class="meta"><span>Utveckling <span class="pos amount">+28 900 kr (+15,8 %)</span></span><span class="warn">Senast 28 okt</span></span>
           <span class="amount bal2">212 400 kr</span>
           <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
         </li>
         <li class="srow">
           <span class="dot" style="background:#0ea5e9"></span>
           <span class="nm">Fondkonto <span class="small muted" style="font-weight:400">· Swedbank</span></span>
-          <span class="meta"><span>Utveckling <span class="pos amount">+12 380 kr</span> (+9,1 %)</span><span>Uppdaterad idag</span></span>
+          <span class="meta"><span>Utveckling <span class="pos amount">+12 380 kr (+9,1 %)</span></span><span>Senast 28 nov</span></span>
           <span class="amount bal2">148 900 kr</span>
-          <span class="acts"><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
+          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
         </li>
         <li class="srow">
           <span class="dot" style="background:#10b981"></span>
           <span class="nm">Sparkonto <span class="small muted" style="font-weight:400">· Swedbank</span></span>
-          <span class="meta"><span>Uppdaterad idag</span></span>
+          <span class="meta"><span>Senast 28 nov</span></span>
           <span class="amount bal2">85 000 kr</span>
-          <span class="acts"><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
+          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
         </li>
         <li class="srow">
           <span class="dot" style="background:#f59e0b"></span>
           <span class="nm">Buffert <span class="small muted" style="font-weight:400">· Handelsbanken</span></span>
-          <span class="meta"><span>Uppdaterad idag</span></span>
+          <span class="meta"><span>Senast 30 nov</span></span>
           <span class="amount bal2">40 000 kr</span>
-          <span class="acts"><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
+          <span class="acts"><button class="btn btn-secondary btn-sm">+ Ny notering</button><button class="btn btn-ghost btn-sm" aria-label="Historik">›</button></span>
         </li>
       </ul>
       <button class="disc" style="border-top:1px solid var(--line)"><span>Avslutade konton<span class="count">1</span></span><span class="chev"></span></button>
@@ -1136,7 +1135,7 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
     { c: '#10b981', v: [70, 71, 72, 73, 74, 76, 77, 79, 80, 82, 83, 85] },
     { c: '#f59e0b', v: [40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40] }
   ];
-  function niceTop(x) { var step = x > 300 ? 100 : 50; return Math.ceil(x / step) * step; }
+  function niceTop(x) { var step = x > 300 ? 150 : 75; return Math.ceil(x / step) * step; }
   function draw(card) {
     var on = Array.prototype.map.call(card.querySelectorAll('[data-acc]'), function (b) { return b.getAttribute('aria-pressed') === 'true'; });
     var allBtn = card.querySelector('[data-all]');
@@ -1181,61 +1180,61 @@ figcaption span { text-transform: none; letter-spacing: 0; font-weight: 400; }
     draw(card);
   });
 
-  // ---- Month picker demo
+  // ---- Month picker (one component, used on Översikt and Delat)
   var MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
-  var NOW = { y: 2026, m: 11 }; // december 2026 (0-based)
+  var FULL = ['Januari', 'Februari', 'Mars', 'April', 'Maj', 'Juni', 'Juli', 'Augusti', 'September', 'Oktober', 'November', 'December'];
+  var NOW = { y: 2026, m: 11 };
   var FIRST = { y: 2024, m: 0 };
-  var missing = { '2025-5': 1, '2026-6': 1, '2026-10': 1 };
-  var state = { y: 2026, sel: { y: 2026, m: 10 } };
-  var picker = document.getElementById('picker');
-  function renderPicker() {
-    picker.querySelector('[data-year-label]').textContent = state.y;
-    picker.querySelector('[data-year="-1"]').disabled = state.y <= FIRST.y;
-    picker.querySelector('[data-year="1"]').disabled = state.y >= NOW.y;
-    var grid = picker.querySelector('[data-months]');
-    grid.innerHTML = '';
-    MONTHS.forEach(function (name, m) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = name;
-      var before = state.y < FIRST.y || (state.y === FIRST.y && m < FIRST.m);
-      var after = state.y > NOW.y || (state.y === NOW.y && m > NOW.m);
-      b.disabled = before || after;
-      b.setAttribute('aria-pressed', state.sel.y === state.y && state.sel.m === m ? 'true' : 'false');
-      if (!b.disabled) {
-        var st = document.createElement('span');
-        var live = state.y === NOW.y && m === NOW.m;
-        st.className = 'st ' + (live ? 'live' : missing[state.y + '-' + m] ? 'miss' : 'ok');
-        b.appendChild(st);
-      }
-      b.addEventListener('click', function () {
-        state.sel = { y: state.y, m: m };
-        renderPicker();
-        var label = name.charAt(0).toUpperCase() + name.slice(1);
-        var full = { jan: 'Januari', feb: 'Februari', mar: 'Mars', apr: 'April', maj: 'Maj', jun: 'Juni', jul: 'Juli', aug: 'Augusti', sep: 'September', okt: 'Oktober', nov: 'November', dec: 'December' }[name] || label;
-        document.querySelectorAll('.frame[data-mock="delat"] .period .mtitle').forEach(function (t) {
-          t.firstChild.textContent = full + ' ' + state.y;
-        });
+  document.querySelectorAll('[data-picker]').forEach(function (picker) {
+    var target = picker.dataset.target;
+    var state = { y: 2026, sel: { y: 2026, m: 10 } };
+    picker.innerHTML =
+      '<div class="picker-head"><button class="ib" data-year="-1" aria-label="Föregående år">‹</button><b data-year-label></b><button class="ib" data-year="1" aria-label="Nästa år">›</button></div>' +
+      '<div class="mgrid" data-months></div>' +
+      '<div class="picker-foot"><span>Månader före första synken är avstängda</span><button class="btn btn-ghost btn-sm" data-today>Denna månad</button></div>';
+    function choose(y, m) {
+      state.sel = { y: y, m: m };
+      state.y = y;
+      render();
+      var sel = target === 'delat' ? '.frame[data-mock="delat"] .period .mtitle' : '.frame[data-mock="overview"] .mtitle';
+      document.querySelectorAll(sel).forEach(function (t) { t.textContent = FULL[m] + ' ' + y; });
+      if (target === 'delat') {
+        var live = y === NOW.y && m === NOW.m;
         document.querySelectorAll('.frame[data-mock="delat"] .period .pill').forEach(function (p) {
-          var live = state.y === NOW.y && m === NOW.m;
-          p.textContent = live ? 'Pågår' : 'Stängd';
+          p.textContent = live ? 'Pågår' : 'Avslutad';
           p.className = 'pill ' + (live ? 'pill-accent' : 'pill-neutral');
         });
-      });
-      grid.appendChild(b);
-    });
-  }
-  picker.addEventListener('click', function (e) {
-    var y = e.target.closest('[data-year]');
-    if (y && !y.disabled) { state.y += +y.dataset.year; renderPicker(); }
-    if (e.target.closest('[data-today]')) {
-      state.y = NOW.y;
-      var btns = picker.querySelectorAll('[data-months] button');
-      renderPicker();
-      picker.querySelectorAll('[data-months] button')[NOW.m].click();
+        document.querySelectorAll('.frame[data-mock="delat"] [data-report]').forEach(function (r) {
+          r.hidden = live;
+          r.querySelector('.small').textContent = 'Delat ' + FULL[m].toLowerCase() + ' ' + y + '.xlsx';
+        });
+      }
+      fitAll();
     }
+    function render() {
+      picker.querySelector('[data-year-label]').textContent = state.y;
+      picker.querySelector('[data-year="-1"]').disabled = state.y <= FIRST.y;
+      picker.querySelector('[data-year="1"]').disabled = state.y >= NOW.y;
+      var grid = picker.querySelector('[data-months]');
+      grid.innerHTML = '';
+      MONTHS.forEach(function (name, m) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = name;
+        b.disabled = (state.y === FIRST.y && m < FIRST.m) || (state.y === NOW.y && m > NOW.m);
+        if (state.y === NOW.y && m === NOW.m) b.classList.add('now');
+        b.setAttribute('aria-pressed', state.sel.y === state.y && state.sel.m === m ? 'true' : 'false');
+        b.addEventListener('click', function () { choose(state.y, m); });
+        grid.appendChild(b);
+      });
+    }
+    picker.addEventListener('click', function (e) {
+      var y = e.target.closest('[data-year]');
+      if (y && !y.disabled) { state.y += +y.dataset.year; render(); }
+      if (e.target.closest('[data-today]')) choose(NOW.y, NOW.m);
+    });
+    render();
   });
-  renderPicker();
 
   fitAll();
 })();
