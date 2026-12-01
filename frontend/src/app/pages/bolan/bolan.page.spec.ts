@@ -113,7 +113,6 @@ describe('BolanPage', () => {
     expect(first.textContent).toContain('Del 1');
     expect(first.querySelector('[data-part-rate]')?.textContent).toContain('3,85');
     expect(first.querySelector('[data-part-debt]')?.textContent).toContain('990');
-    expect(first.querySelector('[data-part-interest]')?.textContent).toContain('3');
     expect(first.querySelector('[data-rate-day]')?.textContent).toBe('20 feb 2027');
     expect(first.querySelector('[data-terms-day]')?.textContent).toBe('1 mars 2027');
   });
@@ -372,20 +371,14 @@ describe('BolanPage', () => {
       ),
     });
 
-    it('stacks the debt by part, then switches to Beräknat vs Betalt', async () => {
-      const { root, click } = await render();
+    it('stacks the debt by part, with no mode toggle', async () => {
+      const { root } = await render();
       expect(root.querySelector('[data-chart-card] h2')?.textContent).toContain(
         'Kvarvarande skuld',
       );
       // Two months, one segment per part each.
       expect(root.querySelectorAll('[data-bar]')).toHaveLength(4);
-      await click('[data-mode="paid"]');
-      expect(root.querySelector('[data-chart-card] h2')?.textContent).toContain(
-        'Beräknat vs Betalt',
-      );
-      // Two months, two bars each.
-      expect(root.querySelectorAll('[data-bar]')).toHaveLength(4);
-      expect(root.querySelectorAll('[data-bar][data-series="paid"]')).toHaveLength(2);
+      expect(root.querySelector('[data-mode]')).toBeNull();
     });
 
     it('shows the latest year by default and every month under Allt', async () => {

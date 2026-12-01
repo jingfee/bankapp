@@ -7,7 +7,6 @@ import {
   type LoanPart,
   type MortgageEntry,
   type MortgageFiguresResponse,
-  type MortgageMonth,
   type MortgageResponse,
   type RecurringDayRequest,
 } from '@bankapp/shared';
@@ -34,15 +33,7 @@ import { APP_LOCALE } from '../../formatting/locale';
 import { MortgageStore } from '../../stores/mortgage.store';
 import { Page } from '../../page/page';
 import { Skeleton } from '../../skeleton/skeleton';
-import {
-  type ChartMode,
-  type Range,
-  RANGES,
-  buildChart,
-  countdown,
-  currentMonth,
-  inRange,
-} from './bolan-view';
+import { type Range, RANGES, buildChart, countdown, currentMonth, inRange } from './bolan-view';
 import { OfflineDisabled } from '../../offline/offline-disabled';
 import { saveFailureMessage } from '../../offline/offline.service';
 
@@ -206,7 +197,7 @@ const PART_COLOURS = [
       @if (chartMonths().length > 0) {
         <app-chart-card
           data-chart-card
-          [title]="mode() === 'debt' ? 'Kvarvarande skuld' : 'Beräknat vs Betalt'"
+          title="Kvarvarande skuld"
           [yTicks]="yTicks()"
           [xTicks]="xTicks()"
           [columns]="columns()"
@@ -215,24 +206,6 @@ const PART_COLOURS = [
           (hovered)="hovered.set($event)"
         >
           <ng-container chart-controls>
-            <div class="segmented" role="group" aria-label="Diagram">
-              <button
-                type="button"
-                data-mode="debt"
-                [attr.aria-pressed]="mode() === 'debt'"
-                (click)="mode.set('debt'); hovered.set(null)"
-              >
-                Skuld
-              </button>
-              <button
-                type="button"
-                data-mode="paid"
-                [attr.aria-pressed]="mode() === 'paid'"
-                (click)="mode.set('paid'); hovered.set(null)"
-              >
-                Beräknat vs Betalt
-              </button>
-            </div>
             <div class="segmented" role="group" aria-label="Period">
               @for (option of ranges; track option.id) {
                 <button
@@ -269,7 +242,7 @@ const PART_COLOURS = [
         </app-chart-card>
       }
 
-      <section class="card flex flex-col gap-4 p-4 sm:p-5" data-mortgage>
+      <section class="card @container flex flex-col gap-4 p-4 sm:p-5" data-mortgage>
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="card-title">Lånedelar</h2>
           <div class="flex flex-wrap gap-2">
@@ -298,106 +271,126 @@ const PART_COLOURS = [
           </div>
         </div>
 
+        @if (openParts().length > 0) {
+          <div
+            data-parts-head
+            class="eyebrow hidden gap-x-4 border-b border-line pb-2 @3xl:grid @3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_34px]"
+          >
+            <span>Lånedel</span>
+            <span class="text-right">Skuld</span>
+            <span class="text-right">Ränta</span>
+            <span class="text-right">Amortering/mån</span>
+            <span>Räntejustering</span>
+            <span>Villkorsändring</span>
+            <span></span>
+          </div>
+        }
         <ul class="flex flex-col divide-y divide-line">
           @for (part of openParts(); track part.id) {
-            <li class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0" [attr.data-part]="part.id">
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex min-w-0 flex-col gap-1">
-                  <span data-part-name class="truncate font-medium">{{ part.name }}</span>
-                  <span class="text-sm text-muted">
-                    Skuld
-                    <span data-part-debt class="amount">{{
-                      partDebt(part) === null ? '–' : (partDebt(part)! | money)
-                    }}</span>
-                    · Ränta
-                    <span data-part-rate>{{ part.rate === null ? '–' : percent(part.rate) }}</span>
-                    · Amortering
-                    <span data-part-amortisation class="amount">{{
-                      part.amortisation === null ? '–' : (part.amortisation | money)
-                    }}</span
-                    >/mån
-                    @if (partInterest(part); as interest) {
-                      · Ränta denna månad
-                      <span data-part-interest class="amount">{{ interest | money }}</span>
-                    }
-                  </span>
-                  <span class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-                    <span>
-                      Räntejustering
-                      <span
-                        data-rate-day
-                        [class.text-accent]="countdown(part.rateAdjustment.next).soon"
-                        [class.font-medium]="countdown(part.rateAdjustment.next).soon"
-                        >{{ part.rateAdjustment.next | shortDate }}</span
-                      >
-                      @if (countdown(part.rateAdjustment.next).text; as text) {
-                        <span data-rate-soon class="pill pill-accent ml-1.5">{{ text }}</span>
-                      }
-                    </span>
-                    <span>
-                      Villkorsändring
-                      <span
-                        data-terms-day
-                        [class.text-accent]="countdown(part.termsChange.next).soon"
-                        [class.font-medium]="countdown(part.termsChange.next).soon"
-                        >{{ part.termsChange.next | shortDate }}</span
-                      >
-                      @if (countdown(part.termsChange.next).text; as text) {
-                        <span data-terms-soon class="pill pill-accent">{{ text }}</span>
-                      }
-                    </span>
-                  </span>
-                  @if (part.needsNewRate) {
-                    <div
-                      data-rate-prompt
-                      class="mt-1 flex flex-wrap items-center gap-3 rounded-[10px] bg-surface-2 px-3 py-2 text-sm"
-                    >
-                      <span>Dags att ange ny ränta för {{ part.name }}</span>
-                      <button
-                        type="button"
-                        data-new-rate
-                        appOfflineDisabled
-                        class="btn btn-sm btn-secondary"
-                        (click)="startNewRate(part)"
-                      >
-                        Ny ränta
-                      </button>
-                    </div>
+            <li
+              class="relative grid grid-cols-2 items-center gap-x-4 gap-y-2.5 py-3.5 first:pt-0 last:pb-0 @3xl:py-3 @3xl:first:pt-3 @3xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_34px]"
+              [attr.data-part]="part.id"
+            >
+              <span
+                data-part-name
+                class="col-span-2 truncate pr-10 text-[15px] font-semibold @3xl:col-span-1 @3xl:pr-0 @3xl:font-medium"
+                >{{ part.name }}</span
+              >
+              <span class="flex min-w-0 flex-col gap-0.5 @3xl:text-right">
+                <span class="text-xs text-muted @3xl:hidden">Skuld</span>
+                <span data-part-debt class="amount text-[15px] font-semibold whitespace-nowrap">{{
+                  partDebt(part) === null ? '–' : (partDebt(part)! | money)
+                }}</span>
+              </span>
+              <span class="flex min-w-0 flex-col gap-0.5 @3xl:text-right">
+                <span class="text-xs text-muted @3xl:hidden">Ränta</span>
+                <span data-part-rate class="text-[15px] font-medium">{{
+                  part.rate === null ? '–' : percent(part.rate)
+                }}</span>
+              </span>
+              <span class="flex min-w-0 flex-col gap-0.5 @3xl:text-right">
+                <span class="text-xs text-muted @3xl:hidden">Amortering/mån</span>
+                <span
+                  data-part-amortisation
+                  class="amount text-[15px] font-semibold whitespace-nowrap"
+                  >{{ part.amortisation === null ? '–' : (part.amortisation | money) }}</span
+                >
+              </span>
+              <span class="flex min-w-0 flex-col gap-0.5">
+                <span class="text-xs text-muted @3xl:hidden">Räntejustering</span>
+                <span class="text-[15px] font-medium">
+                  <span
+                    data-rate-day
+                    [class.text-accent]="countdown(part.rateAdjustment.next).soon"
+                    >{{ part.rateAdjustment.next | shortDate }}</span
+                  >
+                  @if (countdown(part.rateAdjustment.next).text; as text) {
+                    <span data-rate-soon class="pill pill-accent ml-1.5">{{ text }}</span>
                   }
-                </div>
-                @if (!part.endedOn) {
-                  <app-menu [label]="'Åtgärder för ' + part.name">
-                    <button
-                      appMenuItem
-                      appOfflineDisabled
-                      type="button"
-                      data-edit
-                      (click)="startEdit(part)"
-                    >
-                      Ändra
-                    </button>
-                    <button
-                      appMenuItem
-                      type="button"
-                      data-new-rate-item
-                      appOfflineDisabled
-                      (click)="startNewRate(part)"
-                    >
-                      Ny ränta
-                    </button>
-                    <button
-                      appMenuItem
-                      type="button"
-                      data-end
-                      appOfflineDisabled
-                      [danger]="true"
-                      (click)="startEnd(part)"
-                    >
-                      Avsluta lånedel…
-                    </button>
-                  </app-menu>
-                }
+                </span>
+              </span>
+              <span class="flex min-w-0 flex-col gap-0.5">
+                <span class="text-xs text-muted @3xl:hidden">Villkorsändring</span>
+                <span class="text-[15px] font-medium">
+                  <span
+                    data-terms-day
+                    [class.text-accent]="countdown(part.termsChange.next).soon"
+                    >{{ part.termsChange.next | shortDate }}</span
+                  >
+                  @if (countdown(part.termsChange.next).text; as text) {
+                    <span data-terms-soon class="pill pill-accent ml-1.5">{{ text }}</span>
+                  }
+                </span>
+              </span>
+              <div class="absolute top-0 right-0 @3xl:static @3xl:col-start-7 @3xl:row-start-1">
+                <app-menu [label]="'Åtgärder för ' + part.name">
+                  <button
+                    appMenuItem
+                    appOfflineDisabled
+                    type="button"
+                    data-edit
+                    (click)="startEdit(part)"
+                  >
+                    Ändra
+                  </button>
+                  <button
+                    appMenuItem
+                    type="button"
+                    data-new-rate-item
+                    appOfflineDisabled
+                    (click)="startNewRate(part)"
+                  >
+                    Ny ränta
+                  </button>
+                  <button
+                    appMenuItem
+                    type="button"
+                    data-end
+                    appOfflineDisabled
+                    [danger]="true"
+                    (click)="startEnd(part)"
+                  >
+                    Avsluta lånedel…
+                  </button>
+                </app-menu>
               </div>
+              @if (part.needsNewRate) {
+                <div
+                  data-rate-prompt
+                  class="col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-surface-2 px-3 py-2 text-sm @3xl:col-span-full"
+                >
+                  <span>Dags att ange ny ränta för {{ part.name }}</span>
+                  <button
+                    type="button"
+                    data-new-rate
+                    appOfflineDisabled
+                    class="btn btn-sm btn-secondary"
+                    (click)="startNewRate(part)"
+                  >
+                    Ny ränta
+                  </button>
+                </div>
+              }
             </li>
           }
         </ul>
@@ -851,7 +844,6 @@ export class BolanPage {
       },
   );
   protected readonly newRateId = signal<number | null>(null);
-  protected readonly mode = signal<ChartMode>('debt');
   protected readonly range = signal<Range>('1y');
   protected readonly ranges = RANGES;
   protected readonly hovered = signal<number | null>(null);
@@ -888,14 +880,12 @@ export class BolanPage {
     this.parts().forEach((part, i) => {
       colours.set(part.id, CATEGORY_PALETTE[PART_COLOURS[i % PART_COLOURS.length]!].colour);
     });
-    colours.set('estimate', 'var(--color-accent)');
-    colours.set('paid', CATEGORY_PALETTE.teal.colour);
     return colours;
   });
 
   protected readonly chart = computed(() => {
     const months = this.chartMonths();
-    return months.length === 0 ? null : buildChart(months, this.mode(), this.colours());
+    return months.length === 0 ? null : buildChart(months, this.colours());
   });
 
   protected readonly xTicks = computed(() => {
@@ -917,20 +907,13 @@ export class BolanPage {
   });
 
   protected readonly legend = computed<ChartLegendItem[]>(() =>
-    this.mode() === 'paid'
-      ? [
-          { label: 'Beräknat', colour: this.colours().get('estimate')!, kind: 'fill' },
-          { label: 'Betalt', colour: this.colours().get('paid')!, kind: 'fill' },
-        ]
-      : this.parts()
-          .filter((part) =>
-            this.chartMonths().some((m) => m.debts.some((d) => d.partId === part.id)),
-          )
-          .map((part) => ({
-            label: part.name,
-            colour: this.colours().get(part.id)!,
-            kind: 'fill' as const,
-          })),
+    this.parts()
+      .filter((part) => this.chartMonths().some((m) => m.debts.some((d) => d.partId === part.id)))
+      .map((part) => ({
+        label: part.name,
+        colour: this.colours().get(part.id)!,
+        kind: 'fill' as const,
+      })),
   );
 
   protected readonly tip = computed<ChartTip | null>(() => {
@@ -939,25 +922,11 @@ export class BolanPage {
     const month = index === null ? undefined : this.chartMonths()[index];
     if (c === null || month === undefined || index === null) return null;
     const title = `${MONTH_LONG.format(monthDate(month.month))} ${month.month.slice(0, 4)}`;
-    const rows =
-      this.mode() === 'debt'
-        ? month.debts.map((d) => ({
-            label: this.partName(d.partId),
-            colour: this.colours().get(d.partId)!,
-            amount: money.transform(d.debt),
-          }))
-        : [
-            {
-              label: 'Beräknat',
-              colour: this.colours().get('estimate')!,
-              amount: money.transform(month.total),
-            },
-            {
-              label: 'Betalt',
-              colour: this.colours().get('paid')!,
-              amount: money.transform(month.paid),
-            },
-          ];
+    const rows = month.debts.map((d) => ({
+      label: this.partName(d.partId),
+      colour: this.colours().get(d.partId)!,
+      amount: money.transform(d.debt),
+    }));
     return { title, rows, pct: ((index + 0.5) / this.chartMonths().length) * 100 };
   });
   /** Why removing an entry failed; saving reports in the form instead. */
@@ -1026,14 +995,6 @@ export class BolanPage {
   /** The debt now, from the figures; the latest entry's until they arrive. */
   protected partDebt(part: LoanPart): number | null {
     return this.figures().debts.find((d) => d.partId === part.id)?.debt ?? part.debt;
-  }
-
-  /** This month's estimated interest on the part: its debt at the start of the month, at its rate. */
-  protected partInterest(part: LoanPart): number | null {
-    const month: MortgageMonth | undefined = currentMonth(this.figures(), this.now);
-    const debt = month?.debts.find((d) => d.partId === part.id)?.debt;
-    if (debt === undefined || part.rate === null) return null;
-    return Math.round(((debt * part.rate) / 1200) * 100) / 100;
   }
 
   protected startNewRate(part: LoanPart): void {
