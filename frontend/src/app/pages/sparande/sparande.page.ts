@@ -1,9 +1,10 @@
 import { ShortDatePipe } from '../../formatting/short-date.pipe';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { CATEGORY_PALETTE, type SavingsResponse } from '@bankapp/shared';
-import { ManualSavingsSection } from '../../manual-savings/manual-savings-section';
+import { SavingsAccountSheets } from '../../manual-savings/savings-account-sheets';
 import { APP_LOCALE } from '../../formatting/locale';
+import { growthTone, signedMoney, signedPercent } from '../../formatting/growth';
 import { MoneyPipe } from '../../formatting/money.pipe';
 import { SavingsStore } from '../../stores/savings.store';
 import {
@@ -15,8 +16,10 @@ import {
 import { monthTicks } from '../../chart-card/month-ticks';
 import { Callout } from '../../callout/callout';
 import { ReadFailed } from '../../offline/not-saved';
+import { Icon } from '../../icon/icon';
 import { Disclosure } from '../../disclosure/disclosure';
 import { Empty } from '../../empty/empty';
+import { OfflineDisabled } from '../../offline/offline-disabled';
 import { Page } from '../../page/page';
 import { Skeleton } from '../../skeleton/skeleton';
 
@@ -76,12 +79,14 @@ interface Chart {
     ChartCard,
     ShortDatePipe,
     Page,
-    ManualSavingsSection,
+    SavingsAccountSheets,
+    OfflineDisabled,
     MoneyPipe,
     NgTemplateOutlet,
     Callout,
     Disclosure,
     Empty,
+    Icon,
     Skeleton,
   ],
   template: `
@@ -115,8 +120,12 @@ interface Chart {
           @if (d.totals.growth !== null) {
             <div class="stat-tile">
               <span class="eyebrow">Utveckling</span>
-              <span data-total-growth class="amount text-[17px] break-words sm:text-[21px]">
-                {{ approx(d.totals.approximate) }}{{ d.totals.growth | money }}
+              <span
+                data-total-growth
+                class="amount text-[17px] break-words sm:text-[21px]"
+                [class]="tone(d.totals.growth)"
+              >
+                {{ approx(d.totals.approximate) }}{{ signed(d.totals.growth) }}
               </span>
               <span data-total-growth-note class="text-xs leading-snug text-muted">{{
                 growthNote()
@@ -226,20 +235,33 @@ interface Chart {
           </app-chart-card>
         }
 
-        <section data-accounts class="card flex flex-col gap-4 p-4 sm:p-5">
-          <h2 class="card-title">Konton</h2>
+        <section data-accounts class="card flex flex-col overflow-hidden">
+          <div class="flex items-center justify-between gap-3 p-4 sm:p-5">
+            <h2 class="card-title min-w-0">Konton</h2>
+            <button
+              type="button"
+              data-open-add-account
+              appOfflineDisabled
+              class="btn btn-sm btn-secondary h-auto min-h-9 shrink-0 py-2 leading-tight"
+              (click)="sheets().openAdd()"
+            >
+              <app-icon name="plus" [size]="16" />
+              Lägg till sparkonto
+            </button>
+          </div>
           @if (open().length === 0) {
             <app-empty
+              class="px-4 pb-4 sm:px-5 sm:pb-5"
               icon="piggy-bank"
-              text="Inga sparkonton ännu. Markera ett konto som sparkonto på Banker, eller lägg till ett manuellt sparkonto nedan."
+              text="Inga sparkonton ännu. Markera ett konto som sparkonto på Banker, eller lägg till ett sparkonto."
             />
           }
-          <ul class="flex flex-col divide-y divide-line">
+          <ul class="flex flex-col divide-y divide-line border-t border-line">
             @for (account of open(); track account.key) {
               <li
                 data-account-row
                 [attr.data-key]="account.key"
-                class="flex flex-col gap-1 py-3 first:pt-0 last:pb-0"
+                class="relative flex flex-col gap-1 px-4 py-3 sm:px-5"
               >
                 <ng-container
                   *ngTemplateOutlet="row; context: { $implicit: account }"
@@ -248,13 +270,18 @@ interface Chart {
             }
           </ul>
           @if (closed().length > 0) {
-            <app-disclosure data-closed-accounts label="Avslutade konton" [count]="closed().length">
-              <ul class="flex flex-col divide-y divide-line">
+            <app-disclosure
+              data-closed-accounts
+              class="border-t border-line px-4 py-2 sm:px-5"
+              label="Avslutade konton"
+              [count]="closed().length"
+            >
+              <ul class="-mx-4 flex flex-col divide-y divide-line border-t border-line sm:-mx-5">
                 @for (account of closed(); track account.key) {
                   <li
                     data-account-row
                     [attr.data-key]="account.key"
-                    class="flex flex-col gap-1 py-3 first:pt-0 last:pb-0"
+                    class="relative flex flex-col gap-1 px-4 py-3 sm:px-5"
                   >
                     <ng-container
                       *ngTemplateOutlet="row; context: { $implicit: account }"
@@ -266,44 +293,71 @@ interface Chart {
           }
         </section>
       }
-
-      <app-manual-savings-section />
     </app-page>
 
+    <app-savings-account-sheets />
+
     <ng-template #row let-account>
-      <div class="flex items-baseline justify-between gap-x-3">
-        <span class="min-w-0 font-medium break-words" data-account-name>{{ label(account) }}</span>
+      @if (account.manualId !== null) {
+        <button
+          type="button"
+          data-account-open
+          class="absolute inset-0 cursor-pointer transition-colors duration-150 hover:bg-surface-2"
+          [attr.aria-label]="'Visa historik för ' + label(account)"
+          (click)="sheets().openHistory(account.manualId)"
+        ></button>
+      }
+      <div class="pointer-events-none relative flex items-baseline justify-between gap-x-3">
+        <span class="flex min-w-0 items-baseline gap-2">
+          <i
+            class="size-2.5 shrink-0 self-center rounded-full"
+            [style.background-color]="colourOf(account.key)"
+          ></i>
+          <span class="font-medium break-words" data-account-name>{{ label(account) }}</span>
+        </span>
         <span class="amount shrink-0 text-lg whitespace-nowrap" data-account-balance>{{
           account.balance ?? 0 | money
         }}</span>
       </div>
-      <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+      <div
+        class="pointer-events-none relative flex flex-wrap items-center gap-x-3 gap-y-1 pl-[18px] text-sm text-muted"
+      >
         @if (account.growth !== null) {
-          <div data-account-growth>
-            <dt class="eyebrow">Utveckling</dt>
-            <dd class="amount">
-              {{ approx(account.approximate) }}{{ account.growth | money }}
+          <span data-account-growth>
+            Utveckling
+            <span class="amount" [class]="tone(account.growth)"
+              >{{ approx(account.approximate) }}{{ signed(account.growth) }}
               @if (account.growthPercent !== null) {
-                <span class="text-muted">({{ percent(account.growthPercent) }})</span>
+                ({{ signedPct(account.growthPercent) }})
               }
-            </dd>
-          </div>
+            </span>
+          </span>
         }
         @if (account.closedOn) {
-          <div>
-            <dt class="eyebrow">Avslutat</dt>
-            <dd>{{ account.closedOn | shortDate }}</dd>
-          </div>
+          <span>Avslutat {{ account.closedOn | shortDate }}</span>
         }
-        <div data-account-updated>
-          <dt class="eyebrow">Senast uppdaterad</dt>
-          <dd>{{ account.lastUpdated ? (account.lastUpdated | shortDate) : 'aldrig' }}</dd>
+        <span data-account-updated [class.text-warning]="reminded(account.key)">
+          Senast {{ account.lastUpdated ? (account.lastUpdated | shortDate) : 'aldrig' }}
+        </span>
+      </div>
+      @if (account.manualId !== null && !account.closedOn) {
+        <div class="relative pl-[18px]">
+          <button
+            type="button"
+            data-new-entry
+            appOfflineDisabled
+            class="btn btn-sm btn-secondary"
+            (click)="sheets().openEntry(account.manualId)"
+          >
+            + Ny notering
+          </button>
         </div>
-      </dl>
+      }
     </ng-template>
   `,
 })
 export class SparandePage {
+  protected readonly sheets = viewChild.required(SavingsAccountSheets);
   private readonly read = inject(SavingsStore).savings();
   /** When the device fetched what the page shows; the page says so while offline. */
   protected readonly fetchedAt = computed(() => [this.read.fetchedAt()]);
@@ -372,6 +426,15 @@ export class SparandePage {
   protected label(account: { name: string; institution: string | null }): string {
     return account.institution ? `${account.name} (${account.institution})` : account.name;
   }
+
+  /** Whether the account has a reminder for the month that ended. */
+  protected reminded(key: string): boolean {
+    return (this.data()?.reminders ?? []).some((reminder) => reminder.key === key);
+  }
+
+  protected readonly tone = growthTone;
+  protected readonly signed = signedMoney;
+  protected readonly signedPct = signedPercent;
 
   protected approx(approximate: boolean): string {
     return approximate ? '≈ ' : '';

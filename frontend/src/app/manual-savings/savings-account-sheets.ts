@@ -1,4 +1,5 @@
 import { ShortDatePipe } from '../formatting/short-date.pipe';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import type { BalanceEntry, ManualSavingsAccount } from '@bankapp/shared';
 import type { Observable } from 'rxjs';
@@ -7,18 +8,25 @@ import { Callout } from '../callout/callout';
 import { Confirm } from '../confirm/confirm';
 import { Menu, MenuItem } from '../menu/menu';
 import { Sheet } from '../sheet/sheet';
-import { Empty } from '../empty/empty';
-import { Icon } from '../icon/icon';
+import { Disclosure } from '../disclosure/disclosure';
 import { DateField } from '../date-field/date-field';
 import { formatAmountInput, parseAmount } from '../formatting/amount';
+import { growthTone, signedMoney } from '../formatting/growth';
 import { MoneyPipe } from '../formatting/money.pipe';
 import { SavingsStore } from '../stores/savings.store';
 import { OfflineDisabled } from '../offline/offline-disabled';
 import { saveFailureMessage } from '../offline/offline.service';
 
-/** Manuella sparkonton: savings accounts the app cannot reach, such as an ISK, kept up to date by hand. */
+/** How many entries of the newest year the history sheet shows before "Visa N till". */
+const LATEST_ENTRIES = 3;
+
+/**
+ * The sheets for the savings accounts kept by hand, such as an ISK: add and rename an account,
+ * close or reopen it, write a balance entry, and an account's history. It draws nothing of its own;
+ * the Sparande page opens them from the account rows.
+ */
 @Component({
-  selector: 'app-manual-savings-section',
+  selector: 'app-savings-account-sheets',
   imports: [
     OfflineDisabled,
     ShortDatePipe,
@@ -26,148 +34,208 @@ import { saveFailureMessage } from '../offline/offline.service';
     MoneyPipe,
     Callout,
     Confirm,
-    Empty,
-    Icon,
+    Disclosure,
+    NgTemplateOutlet,
     Menu,
     MenuItem,
     Sheet,
   ],
   template: `
-    <section data-manual-savings class="card flex flex-col gap-4 p-4 sm:p-5">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="card-title min-w-0">Manuella sparkonton</h2>
-        <button
-          type="button"
-          data-open-add-account
-          appOfflineDisabled
-          class="btn btn-sm btn-secondary h-auto min-h-9 shrink-0 py-2 leading-tight"
-          (click)="openAdd()"
-        >
-          <app-icon name="plus" [size]="16" />
-          Lägg till sparkonto
-        </button>
-      </div>
+    @if (historyAccount(); as account) {
+      <app-sheet
+        data-history-sheet
+        [heading]="account.name"
+        [dismissible]="!busy()"
+        (closed)="closeHistory()"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <span data-history-institution class="text-sm text-muted">
+            {{ account.institution ?? 'Sparkonto' }}
+            @if (account.closedOn) {
+              · <span data-closed>Avslutat {{ account.closedOn | shortDate }}</span>
+            } @else if (account.balance === null) {
+              · <span>Ingen saldonotering ännu</span>
+            }
+          </span>
+          <app-menu [label]="'Åtgärder för ' + account.name">
+            <button
+              appMenuItem
+              appOfflineDisabled
+              type="button"
+              data-rename
+              (click)="startRename(account)"
+            >
+              Byt namn
+            </button>
+            @if (account.closedOn) {
+              <button
+                appMenuItem
+                type="button"
+                data-reopen
+                [appOfflineDisabled]="busy()"
+                (click)="reopen(account)"
+              >
+                Öppna igen
+              </button>
+            } @else {
+              <button
+                appMenuItem
+                type="button"
+                data-close
+                appOfflineDisabled
+                (click)="closingId.set(account.id); closeDate.set(today())"
+              >
+                Avsluta…
+              </button>
+            }
+          </app-menu>
+        </div>
 
-      @if (failed(); as message) {
-        <app-callout variant="danger">{{ message }}</app-callout>
-      }
-
-      @let list = accounts();
-      @if (list.length === 0) {
-        <app-empty
-          icon="piggy-bank"
-          text="Inga manuella sparkonton ännu. Lägg till t.ex. en ISK och ange saldot då och då."
-        />
-      }
-      <ul class="flex flex-col divide-y divide-line">
-        @for (account of list; track account.id) {
-          <li
-            class="flex flex-col gap-3 py-4 first:pt-0 last:pb-0"
-            [attr.data-manual-account]="account.id"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <span class="flex min-w-0 flex-col">
-                <span data-manual-name class="truncate font-medium">{{ account.name }}</span>
-                <span class="text-sm text-muted">
-                  {{ account.institution ?? 'Sparkonto' }}
-                  @if (account.closedOn) {
-                    · <span data-closed>Avslutat {{ account.closedOn | shortDate }}</span>
-                  } @else if (account.balance === null) {
-                    · <span>Ingen saldonotering ännu</span>
-                  }
-                </span>
-              </span>
-              <app-menu [label]="'Åtgärder för ' + account.name">
-                <button
-                  appMenuItem
-                  appOfflineDisabled
-                  type="button"
-                  data-rename
-                  (click)="startRename(account)"
-                >
-                  Byt namn
-                </button>
-                @if (account.closedOn) {
-                  <button
-                    appMenuItem
-                    type="button"
-                    data-reopen
-                    [appOfflineDisabled]="busy()"
-                    (click)="reopen(account)"
-                  >
-                    Öppna igen
-                  </button>
-                } @else {
-                  <button
-                    appMenuItem
-                    type="button"
-                    data-close
-                    appOfflineDisabled
-                    (click)="closingId.set(account.id); closeDate.set(today())"
-                  >
-                    Avsluta…
-                  </button>
-                }
-              </app-menu>
+        @if (account.balance !== null) {
+          <div class="flex gap-6">
+            <div class="flex flex-col">
+              <span class="eyebrow">Saldo</span>
+              <span data-history-balance class="amount text-[21px]">{{
+                account.balance | money
+              }}</span>
             </div>
-
-            @if (!account.closedOn) {
-              <div>
-                <button
-                  type="button"
-                  data-new-entry
-                  appOfflineDisabled
-                  class="btn btn-sm btn-secondary"
-                  (click)="startEntry(account)"
-                >
-                  Ny saldonotering
-                </button>
+            @if (account.growth !== null) {
+              <div class="flex flex-col">
+                <span class="eyebrow">Utveckling</span>
+                <span data-history-growth class="amount text-[21px]" [class]="tone(account.growth)">
+                  {{ account.growthApproximate ? '≈ ' : '' }}{{ signed(account.growth) }}
+                </span>
               </div>
             }
+          </div>
+        }
 
-            @if (account.entries.length > 0) {
-              <ul class="flex flex-col divide-y divide-line text-sm" data-entries>
-                @for (entry of account.entries; track entry.id) {
-                  <li class="flex items-center justify-between gap-3 py-2" data-entry>
-                    <span class="flex flex-wrap gap-x-3">
-                      <span data-entry-day>{{ entry.date | shortDate }}</span>
-                      <span class="amount">{{ entry.balance | money }}</span>
-                      <span class="text-muted">
-                        {{ entry.netDeposits === null ? 'Insatt –' : 'Insatt ' }}
-                        @if (entry.netDeposits !== null) {
-                          <span class="amount">{{ entry.netDeposits | money }}</span>
-                        }
-                      </span>
-                    </span>
-                    <app-menu [label]="'Åtgärder för saldonoteringen ' + (entry.date | shortDate)">
-                      <button
-                        appMenuItem
-                        type="button"
-                        data-edit-entry
-                        appOfflineDisabled
-                        (click)="startEntry(account, entry)"
-                      >
-                        Ändra
-                      </button>
-                      <button
-                        appMenuItem
-                        type="button"
-                        data-delete-entry
-                        [danger]="true"
-                        [appOfflineDisabled]="busy()"
-                        (click)="deleting.set({ account, entry })"
-                      >
-                        Ta bort…
-                      </button>
-                    </app-menu>
-                  </li>
+        @if (sparkline(); as line) {
+          <svg
+            data-history-sparkline
+            viewBox="0 0 300 60"
+            class="h-[60px] w-full"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <polygon [attr.points]="line.area" fill="var(--color-accent)" fill-opacity="0.18" />
+            <polyline
+              [attr.points]="line.points"
+              fill="none"
+              stroke="var(--color-accent)"
+              stroke-width="2"
+              vector-effect="non-scaling-stroke"
+            />
+          </svg>
+        }
+
+        @if (!account.closedOn) {
+          <button
+            type="button"
+            data-history-new-entry
+            appOfflineDisabled
+            class="btn btn-primary"
+            (click)="startEntry(account)"
+          >
+            + Ny saldonotering
+          </button>
+        }
+
+        @if (failed(); as message) {
+          <app-callout variant="danger">{{ message }}</app-callout>
+        }
+
+        @for (group of years(); track group.year; let first = $first) {
+          @if (first) {
+            <section [attr.data-entry-year]="group.year" class="flex flex-col gap-1">
+              <h3 class="flex items-baseline justify-between gap-3 text-sm font-semibold">
+                {{ group.year }}
+                <span class="font-normal text-muted">{{ group.entries.length }} noteringar</span>
+              </h3>
+              <ng-container
+                *ngTemplateOutlet="
+                  entryList;
+                  context: {
+                    $implicit: account,
+                    entries: showAllOfFirst() ? group.entries : group.entries.slice(0, LATEST),
+                  }
+                "
+              />
+              @if (!showAllOfFirst() && group.entries.length > LATEST) {
+                <button
+                  type="button"
+                  data-show-more-entries
+                  class="btn btn-ghost self-start"
+                  (click)="showAllOfFirst.set(true)"
+                >
+                  Visa {{ group.entries.length - LATEST }} till
+                </button>
+              }
+            </section>
+          } @else {
+            <app-disclosure
+              [attr.data-entry-year]="group.year"
+              [label]="group.year"
+              [count]="group.entries.length"
+            >
+              <ng-container
+                *ngTemplateOutlet="
+                  entryList;
+                  context: { $implicit: account, entries: group.entries }
+                "
+              />
+            </app-disclosure>
+          }
+        }
+        <ng-container sheet-footer>
+          <button type="button" data-history-done class="btn btn-ghost" (click)="closeHistory()">
+            Stäng
+          </button>
+        </ng-container>
+      </app-sheet>
+    }
+
+    <ng-template #entryList let-account let-entries="entries">
+      <ul class="flex flex-col divide-y divide-line text-sm" data-entries>
+        @for (entry of entries; track entry.id) {
+          <li class="flex items-center justify-between gap-3 py-2" data-entry>
+            <span data-entry-day>{{ entry.date | shortDate }}</span>
+            <span class="flex items-center gap-3">
+              <span class="amount">{{ entry.balance | money }}</span>
+              <span class="text-muted" data-entry-deposits-note>
+                Insatt
+                @if (entry.netDeposits !== null) {
+                  <span class="amount">{{ entry.netDeposits | money }}</span>
+                } @else {
+                  –
                 }
-              </ul>
-            }
+              </span>
+              <app-menu [label]="'Åtgärder för saldonoteringen ' + (entry.date | shortDate)">
+                <button
+                  appMenuItem
+                  type="button"
+                  data-edit-entry
+                  appOfflineDisabled
+                  (click)="startEntry(account, entry)"
+                >
+                  Ändra
+                </button>
+                <button
+                  appMenuItem
+                  type="button"
+                  data-delete-entry
+                  [danger]="true"
+                  [appOfflineDisabled]="busy()"
+                  (click)="deleting.set({ account, entry })"
+                >
+                  Ta bort…
+                </button>
+              </app-menu>
+            </span>
           </li>
         }
       </ul>
-    </section>
+    </ng-template>
 
     @if (adding() || renamingAccount()) {
       <app-sheet
@@ -334,10 +402,13 @@ import { saveFailureMessage } from '../offline/offline.service';
     }
   `,
 })
-export class ManualSavingsSection {
+export class SavingsAccountSheets {
   private readonly store = inject(SavingsStore);
   private readonly read = this.store.manualSavings();
   protected readonly today = today;
+  protected readonly tone = growthTone;
+  protected readonly signed = signedMoney;
+  protected readonly LATEST = LATEST_ENTRIES;
 
   /** The accounts as last fetched; the `savings` fact every change fires fetches them again. */
   protected readonly accounts = computed<ManualSavingsAccount[]>(
@@ -350,6 +421,10 @@ export class ManualSavingsSection {
       (this.read.failed() ? 'Sparkontona kunde inte hämtas. Försök igen senare.' : null),
   );
   protected readonly busy = signal(false);
+
+  protected readonly historyId = signal<number | null>(null);
+  /** Whether the newest year of the history shows every entry, not just the latest few. */
+  protected readonly showAllOfFirst = signal(false);
 
   protected readonly adding = signal(false);
   protected readonly name = signal('');
@@ -373,6 +448,35 @@ export class ManualSavingsSection {
   protected readonly closingAccount = computed(
     () => this.accounts().find((a) => a.id === this.closingId()) ?? null,
   );
+  protected readonly historyAccount = computed(
+    () => this.accounts().find((a) => a.id === this.historyId()) ?? null,
+  );
+  /** The history's entries grouped by year, newest first (the entries arrive newest first). */
+  protected readonly years = computed(() => {
+    const groups: { year: string; entries: BalanceEntry[] }[] = [];
+    for (const entry of this.historyAccount()?.entries ?? []) {
+      const year = entry.date.slice(0, 4);
+      const group = groups.find((g) => g.year === year);
+      if (group) group.entries.push(entry);
+      else groups.push({ year, entries: [entry] });
+    }
+    return groups;
+  });
+  /** The balance over time as a small area and line, oldest entry first; null without entries. */
+  protected readonly sparkline = computed(() => {
+    const balances = [...(this.historyAccount()?.entries ?? [])].reverse().map((e) => e.balance);
+    if (balances.length === 0) return null;
+    const low = Math.min(...balances);
+    const span = Math.max(...balances) - low || 1;
+    const last = Math.max(balances.length - 1, 1);
+    // Padded so the line never touches the edge of the box.
+    const pairs = balances.map((value, i) => {
+      const x = balances.length === 1 ? (i === 0 ? 0 : 300) : (i / last) * 300;
+      return `${x.toFixed(1)},${(52 - ((value - low) / span) * 44).toFixed(1)}`;
+    });
+    const points = balances.length === 1 ? [pairs[0]!, pairs[0]!.replace(/^[^,]+/, '300')] : pairs;
+    return { points: points.join(' '), area: [...points, '300,60', '0,60'].join(' ') };
+  });
   protected readonly entryAccount = computed(
     () => this.accounts().find((a) => a.id === this.entryFormFor()) ?? null,
   );
@@ -398,7 +502,25 @@ export class ManualSavingsSection {
     );
   }
 
-  protected openAdd(): void {
+  /** Opens the history sheet of the manual account with this id. */
+  openHistory(id: number): void {
+    this.showAllOfFirst.set(false);
+    this.actionFailed.set(null);
+    this.historyId.set(id);
+  }
+
+  protected closeHistory(): void {
+    this.historyId.set(null);
+    this.actionFailed.set(null);
+  }
+
+  /** Opens the entry form for a new balance entry on the manual account with this id. */
+  openEntry(id: number): void {
+    const account = this.accounts().find((a) => a.id === id);
+    if (account) this.startEntry(account);
+  }
+
+  openAdd(): void {
     this.name.set('');
     this.institution.set('');
     this.renamingId.set(null);

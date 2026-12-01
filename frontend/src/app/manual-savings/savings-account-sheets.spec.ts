@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import type { ManualSavingsAccount } from '@bankapp/shared';
 import { FakeSavingsStore } from '../stores/savings.store.fake';
 import { SavingsStore } from '../stores/savings.store';
-import { ManualSavingsSection } from './manual-savings-section';
+import { SavingsAccountSheets } from './savings-account-sheets';
 
 const ISK: ManualSavingsAccount = {
   id: 7,
@@ -19,7 +19,7 @@ const ISK: ManualSavingsAccount = {
   growthApproximate: true,
 };
 
-describe('ManualSavingsSection', () => {
+describe('SavingsAccountSheets', () => {
   let store: FakeSavingsStore;
 
   beforeEach(() => {
@@ -35,9 +35,17 @@ describe('ManualSavingsSection', () => {
     store.calls.filter((c) => c.method === method).map((c) => c.args);
 
   async function render(accounts: ManualSavingsAccount[] = [ISK]) {
-    const fixture = TestBed.createComponent(ManualSavingsSection);
+    const fixture = TestBed.createComponent(SavingsAccountSheets);
     store.manualSavingsAnswer.set({ accounts });
     await fixture.whenStable();
+    const sheets = fixture.componentInstance;
+    // The Sparande page opens these from its account rows.
+    const open = async (what: 'history' | 'entry' | 'add' = 'history', id = 7) => {
+      if (what === 'history') sheets.openHistory(id);
+      else if (what === 'entry') sheets.openEntry(id);
+      else sheets.openAdd();
+      await fixture.whenStable();
+    };
     // Sheets and confirmations open in <body>, outside the section.
     const root = document.body;
     const click = async (selector: string) => {
@@ -52,20 +60,82 @@ describe('ManualSavingsSection', () => {
     };
     /** Opens the ⋯ menu of the first element matching `scope`. */
     const openMenu = (scope: string) => click(`${scope} [data-menu-trigger]`);
-    return { fixture, root, click, type, openMenu };
+    return { fixture, root, click, type, openMenu, open };
   }
 
-  it('lists accounts with their entries newest first, leaving the figures to the Sparande page', async () => {
+  it('draws nothing until a sheet is opened', async () => {
     const { root } = await render();
-    expect(root.querySelector('[data-manual-name]')?.textContent).toContain('Avanza ISK');
-    expect(root.querySelector('[data-growth]')).toBeNull();
+    expect(root.querySelector('[data-entry]')).toBeNull();
+    expect(root.querySelector('[data-history-sheet]')).toBeNull();
+  });
+
+  it('opens the history with the entries grouped by year, the newest year first', async () => {
+    const { root, open } = await render([
+      {
+        ...ISK,
+        entries: [
+          { id: 4, date: '2026-03-01', balance: 5, netDeposits: null },
+          { id: 3, date: '2026-02-01', balance: 4, netDeposits: null },
+          ...ISK.entries,
+        ],
+      },
+    ]);
+    await open();
+    expect(root.querySelector('[data-history-sheet] [data-title]')?.textContent).toContain(
+      'Avanza ISK',
+    );
+    expect(root.querySelector('[data-history-institution]')?.textContent).toContain('Avanza');
+    expect(root.querySelector('[data-history-sparkline]')).not.toBeNull();
+    expect(root.querySelector('[data-history-growth]')).not.toBeNull();
+    const years = Array.from(root.querySelectorAll('[data-entry-year]')).map((y) =>
+      y.getAttribute('data-entry-year'),
+    );
+    expect(years).toEqual(['2026', '2025']);
     const days = Array.from(root.querySelectorAll('[data-entry-day]')).map((d) => d.textContent);
-    expect(days).toEqual(['27 nov 2025', '28 okt 2025']);
+    expect(days).toEqual(['1 mars', '1 feb']);
+    // Older years are disclosures, closed until opened.
+    await root
+      .querySelector<HTMLElement>('[data-entry-year="2025"] [data-disclosure-toggle]')!
+      .click();
+  });
+
+  it('shows the latest three of the year, the rest after Visa N till', async () => {
+    const entries = Array.from({ length: 5 }, (_, i) => ({
+      id: 10 - i,
+      date: `2026-0${5 - i}-01`,
+      balance: 100 + i,
+      netDeposits: null,
+    }));
+    const { root, click, open } = await render([{ ...ISK, entries }]);
+    await open();
+    expect(root.querySelectorAll('[data-entry]')).toHaveLength(3);
+    expect(root.querySelector('[data-show-more-entries]')?.textContent).toContain('Visa 2 till');
+    await click('[data-show-more-entries]');
+    expect(root.querySelectorAll('[data-entry]')).toHaveLength(5);
+    expect(root.querySelector('[data-show-more-entries]')).toBeNull();
+  });
+
+  it('shows Insatt on each entry, muted, with a dash when blank', async () => {
+    const { root, open } = await render([
+      {
+        ...ISK,
+        entries: [
+          { ...ISK.entries[0]!, date: '2026-02-02' },
+          { ...ISK.entries[1]!, id: 9, date: '2026-01-02' },
+        ],
+      },
+    ]);
+    await open();
+    const notes = Array.from(root.querySelectorAll('[data-entry-deposits-note]')).map((n) =>
+      n.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(notes[0]).toContain('Insatt 305');
+    expect(notes[1]).toBe('Insatt –');
   });
 
   it('sends a new entry with Swedish-format amounts and leaves blank net deposits null', async () => {
-    const { root, click, type } = await render();
-    await click('[data-new-entry]');
+    const { root, click, type, open } = await render();
+    await open('entry');
     expect(root.textContent).toContain('Som det står hos banken');
     await type('[data-entry-balance]', '410 000,50');
     await click('[data-save-entry]');
@@ -75,9 +145,20 @@ describe('ManualSavingsSection', () => {
     expect(request.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it('adds an entry from the history sheet, which stays open', async () => {
+    const { root, click, type, open } = await render();
+    await open();
+    await click('[data-history-new-entry]');
+    await type('[data-entry-balance]', '1000');
+    await click('[data-save-entry]');
+    expect(sent('addEntry')).toHaveLength(1);
+    expect(root.querySelector('[data-entry-form]')).toBeNull();
+    expect(root.querySelector('[data-history-sheet]')).not.toBeNull();
+  });
+
   it('sends net deposits when given', async () => {
-    const { click, type } = await render();
-    await click('[data-new-entry]');
+    const { click, type, open } = await render();
+    await open('entry');
     await type('[data-entry-balance]', '1000');
     await type('[data-entry-deposits]', '900,5');
     await click('[data-save-entry]');
@@ -85,8 +166,8 @@ describe('ManualSavingsSection', () => {
   });
 
   it('refuses a missing or non-numeric balance without calling the server', async () => {
-    const { root, click, type } = await render();
-    await click('[data-new-entry]');
+    const { root, click, type, open } = await render();
+    await open('entry');
     await click('[data-save-entry]');
     expect(root.querySelector('[data-entry-error]')).not.toBeNull();
     await type('[data-entry-balance]', 'abc');
@@ -99,7 +180,8 @@ describe('ManualSavingsSection', () => {
   });
 
   it('corrects an entry in place, prefilled', async () => {
-    const { root, click, type, openMenu } = await render();
+    const { root, click, type, openMenu, open } = await render();
+    await open();
     await openMenu('[data-entry]');
     await click('[data-edit-entry]');
     expect(root.querySelector<HTMLInputElement>('[data-entry-balance]')!.value).toBe('409500');
@@ -110,8 +192,9 @@ describe('ManualSavingsSection', () => {
   });
 
   it('says so when a day already has an entry', async () => {
-    const { fixture, root, click, type, openMenu } = await render();
+    const { fixture, root, click, type, openMenu, open } = await render();
     store.failures['updateEntry'] = { status: 409 };
+    await open();
     await openMenu('[data-entry]');
     await click('[data-edit-entry]');
     await type('[data-entry-balance]', '1');
@@ -121,18 +204,19 @@ describe('ManualSavingsSection', () => {
   });
 
   it('adds an account with a name and optional institution', async () => {
-    const { click, type } = await render([]);
-    await click('[data-open-add-account]');
+    const { click, type, open } = await render([]);
+    await open('add');
     store.responses['create'] = { ...ISK, entries: [], balance: null };
     await type('[data-account-name-input]', 'Avanza ISK');
     await click('[data-save-account]');
     expect(sent('create')).toEqual([[{ name: 'Avanza ISK', institution: null }]]);
   });
 
-  it('closes an account on a date and reopens a closed one', async () => {
-    const { fixture, root, click, openMenu } = await render();
-    await openMenu('[data-manual-account]');
-    await click('[data-close]');
+  it('closes an account on a date and reopens a closed one, from its history', async () => {
+    const { fixture, root, click, openMenu, open } = await render();
+    await open();
+    await openMenu('[data-history-sheet]');
+    await click('[data-menu] [data-close]');
     await click('[data-confirm-close]');
     const [id, request] = sent('close')[0] as [number, { date: string }];
     expect(id).toBe(7);
@@ -143,15 +227,16 @@ describe('ManualSavingsSection', () => {
     });
     await fixture.whenStable();
     expect(root.querySelector('[data-closed]')).not.toBeNull();
-    expect(root.querySelector('[data-new-entry]')).toBeNull();
-    await openMenu('[data-manual-account]');
+    expect(root.querySelector('[data-history-new-entry]')).toBeNull();
+    await openMenu('[data-history-sheet]');
     await click('[data-reopen]');
     expect(sent('reopen')).toEqual([[7]]);
   });
 
-  it('renames an account from its menu', async () => {
-    const { click, type, openMenu } = await render();
-    await openMenu('[data-manual-account]');
+  it('renames an account from the menu of its history', async () => {
+    const { click, type, openMenu, open } = await render();
+    await open();
+    await openMenu('[data-history-sheet]');
     await click('[data-rename]');
     await type('[data-rename-input]', 'Nordnet ISK');
     await click('[data-save-account]');
@@ -159,7 +244,8 @@ describe('ManualSavingsSection', () => {
   });
 
   it('asks before removing an entry, and sends nothing when cancelled', async () => {
-    const { fixture, root, click, openMenu } = await render();
+    const { fixture, root, click, openMenu, open } = await render();
+    await open();
     await openMenu('[data-entry]');
     await click('[data-delete-entry]');
     expect(sent('deleteEntry')).toEqual([]);
