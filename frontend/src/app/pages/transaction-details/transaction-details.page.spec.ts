@@ -662,9 +662,15 @@ describe('TransactionDetailsPage', () => {
       expect(document.querySelector('[data-offset-over]')).not.toBeNull();
       expect(saveButton().disabled).toBe(true);
 
-      click('[data-offset-candidate="3"]'); // unticked: its amount is not divided anew
+      // Enter in an amount submits the sheet, which saves only amounts Spara would.
+      (document.querySelector('[data-form]') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      expect(callsTo('setOffset')).toEqual([]);
+
+      expect(document.querySelector('[data-offset-candidate="3"]')).toBeNull();
+      click('[data-offset-unpick="3"]'); // removed: its amount is not divided anew
       rendered.fixture.detectChanges();
       expect(amountInput(3)).toBeNull();
+      expect(document.querySelector('[data-offset-candidate="3"]')).not.toBeNull();
       expect(amountInput(4).value).toBe('250');
       expect(saveButton().disabled).toBe(true);
     });

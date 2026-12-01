@@ -543,134 +543,158 @@ function formatOriginal({ amount, currency }: Money): string {
     }
 
     @if (offsetting() && details(); as t) {
-      <app-sheet heading="Kvitta mot köp" (closed)="offsetting.set(false)">
-        <label class="field">
-          <app-icon class="field-icon" name="search" [size]="20" />
-          <input
-            data-offset-search
-            data-autofocus
-            type="search"
-            placeholder="Sök köp"
-            aria-label="Sök köp"
-            class="field-control"
-            [value]="offsetSearch()"
-            (input)="searchOffsets($any($event.target).value)"
-          />
-          @if (offsetSearch() !== '') {
-            <button
-              type="button"
-              data-clear-offset-search
-              aria-label="Rensa sökning"
-              class="field-icon"
-              (click)="searchOffsets('')"
-            >
-              <app-icon name="x" />
-            </button>
-          }
-        </label>
-        @if (offsetCandidates(); as candidates) {
-          @if (candidates.length === 0) {
-            <p data-offset-empty class="text-sm text-muted">
-              {{ offsetSearch().trim() ? 'Inga träffar' : 'Inga troliga köp. Sök efter ett.' }}
-            </p>
-          }
-          <ul class="flex flex-col gap-1">
-            @for (candidate of candidates; track candidate.id) {
-              @let picked = isPicked(candidate.id);
-              <li>
-                <button
-                  type="button"
-                  [attr.data-offset-candidate]="candidate.id"
-                  class="tx-row flex w-full items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-left"
-                  [class.ring-2]="picked"
-                  [class.ring-accent]="picked"
-                  [attr.aria-pressed]="picked"
-                  (click)="togglePick(candidate)"
-                >
-                  <app-icon
-                    class="shrink-0"
-                    [class.text-accent]="picked"
-                    [class.text-muted]="!picked"
-                    [name]="picked ? 'check' : 'plus'"
-                    [size]="20"
-                  />
+      <app-sheet
+        heading="Kvitta mot köp"
+        [dismissible]="!saving()"
+        (closed)="offsetting.set(false)"
+        (submitted)="saveOffset(pickedAmounts())"
+      >
+        @if (offsetPicks().length > 0) {
+          <section data-offset-picks class="flex shrink-0 flex-col gap-3">
+            <h3 class="text-sm font-medium text-muted">Kvittat belopp</h3>
+            <ul class="flex flex-col gap-3">
+              @for (p of offsetPicks(); track p.purchase.id) {
+                <li [attr.data-offset-pick]="p.purchase.id" class="flex items-center gap-2">
                   <span class="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
-                    <span class="font-medium">{{ candidate.description }}</span>
-                    <span class="text-sm text-muted">{{ candidate.date | shortDate }}</span>
-                  </span>
-                  <span class="flex shrink-0 flex-col items-end">
-                    <span class="amount">{{
-                      candidate.amount.amount | money: candidate.amount.currency
-                    }}</span>
-                    @if (candidate.remaining < -candidate.amount.amount) {
-                      <span data-offset-remaining class="amount text-sm text-muted"
-                        >{{ candidate.remaining | money: candidate.amount.currency }} kvar</span
+                    <span class="font-medium">{{ p.purchase.description }}</span>
+                    @if (offsetState().over.includes(p.purchase.id)) {
+                      <span data-offset-over class="text-sm text-danger"
+                        >Högst {{ p.remaining ?? 0 | money: t.amount.currency }}</span
+                      >
+                    } @else {
+                      <span class="text-sm text-muted"
+                        >{{ p.purchase.date | shortDate }} ·
+                        {{ p.purchase.amount.amount | money: p.purchase.amount.currency }}</span
                       >
                     }
                   </span>
-                </button>
-              </li>
-            }
-          </ul>
-        } @else {
-          <div aria-busy="true"><app-skeleton [count]="3" /></div>
-        }
-        @if (offsetPicks().length > 0) {
-          <section data-offset-picks class="flex flex-col gap-2 border-t border-line pt-3">
-            <h3 class="font-medium">Kvittat belopp</h3>
-            @for (p of offsetPicks(); track p.purchase.id) {
-              <div class="flex items-center justify-between gap-3">
-                <span class="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-                  <span class="text-sm font-medium">{{ p.purchase.description }}</span>
-                  @if (offsetState().over.includes(p.purchase.id)) {
-                    <span data-offset-over class="text-sm text-danger"
-                      >Högst {{ p.remaining ?? 0 | money: t.amount.currency }}</span
-                    >
-                  }
-                </span>
-                <button
-                  type="button"
-                  class="field-icon shrink-0 text-muted"
-                  [attr.data-offset-unpick]="p.purchase.id"
-                  [attr.aria-label]="'Ta bort ' + p.purchase.description"
-                  (click)="unpickOffset(p.purchase.id)"
-                >
-                  <app-icon name="x" [size]="18" />
-                </button>
-                <input
-                  [attr.data-offset-input]="p.purchase.id"
-                  type="text"
-                  inputmode="decimal"
-                  class="field-control w-28 shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-right"
-                  [attr.aria-label]="'Kvittat belopp för ' + p.purchase.description"
-                  [value]="p.text"
-                  (input)="setPickText(p.purchase.id, $any($event.target).value)"
-                />
-              </div>
-            }
-            <p class="flex justify-between text-sm">
+                  <span class="field w-32 shrink-0">
+                    <input
+                      [attr.data-offset-input]="p.purchase.id"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      class="field-control amount text-right"
+                      [attr.aria-label]="'Kvittat belopp för ' + p.purchase.description"
+                      [attr.aria-invalid]="offsetState().over.includes(p.purchase.id)"
+                      [value]="p.text"
+                      (input)="setPickText(p.purchase.id, $any($event.target).value)"
+                    />
+                    <span class="field-suffix">kr</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="btn btn-ghost shrink-0"
+                    [attr.data-offset-unpick]="p.purchase.id"
+                    [attr.aria-label]="'Ta bort ' + p.purchase.description"
+                    (click)="unpickOffset(p.purchase.id)"
+                  >
+                    <app-icon name="x" [size]="18" />
+                  </button>
+                </li>
+              }
+            </ul>
+            <p class="flex justify-between gap-3 border-t border-line pt-3 text-sm">
               <span class="text-muted">Kvar att fördela</span>
               <span
                 data-offset-left
-                class="amount"
+                class="amount font-medium"
                 [class.text-danger]="offsetState().left !== 0"
                 >{{ offsetState().left | money: t.amount.currency }}</span
               >
             </p>
           </section>
         }
-        @if (offsetError(); as error) {
-          <app-callout data-offset-error variant="danger">{{ error }}</app-callout>
+        <div class="flex shrink-0 flex-col gap-3">
+          @if (offsetPicks().length > 0) {
+            <h3 class="text-sm font-medium text-muted">Lägg till köp</h3>
+          }
+          <label class="field">
+            <app-icon class="field-icon" name="search" [size]="20" />
+            <input
+              data-offset-search
+              data-autofocus
+              type="search"
+              placeholder="Sök köp"
+              aria-label="Sök köp"
+              autocomplete="off"
+              class="field-control"
+              [value]="offsetSearch()"
+              (input)="searchOffsets($any($event.target).value)"
+            />
+            @if (offsetSearch() !== '') {
+              <button
+                type="button"
+                data-clear-offset-search
+                aria-label="Rensa sökning"
+                class="field-icon"
+                (click)="searchOffsets('')"
+              >
+                <app-icon name="x" />
+              </button>
+            }
+          </label>
+        </div>
+        @if (unpickedCandidates(); as candidates) {
+          @if (candidates.length === 0) {
+            <p data-offset-empty class="text-sm text-muted">
+              {{ offsetSearch().trim() ? 'Inga träffar' : 'Inga troliga köp. Sök efter ett.' }}
+            </p>
+          } @else {
+            <ul class="flex shrink-0 flex-col gap-1">
+              @for (candidate of candidates; track candidate.id) {
+                <li>
+                  <button
+                    type="button"
+                    [attr.data-offset-candidate]="candidate.id"
+                    class="tx-row flex w-full items-center gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-left"
+                    (click)="addPick(candidate)"
+                  >
+                    <span class="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
+                      <span class="font-medium">{{ candidate.description }}</span>
+                      <span class="text-sm text-muted">{{ candidate.date | shortDate }}</span>
+                    </span>
+                    <span class="flex shrink-0 flex-col items-end">
+                      <span class="amount">{{
+                        candidate.amount.amount | money: candidate.amount.currency
+                      }}</span>
+                      @if (candidate.remaining < -candidate.amount.amount) {
+                        <span data-offset-remaining class="amount text-sm text-muted"
+                          >{{ candidate.remaining | money: candidate.amount.currency }} kvar</span
+                        >
+                      }
+                    </span>
+                    <app-icon class="shrink-0 text-muted" name="plus" [size]="20" />
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <div aria-busy="true" class="shrink-0"><app-skeleton [count]="3" /></div>
         }
-        <button
-          type="button"
-          data-offset-save
-          class="btn btn-primary"
-          [appOfflineDisabled]="saving() || !offsetState().valid"
-          (click)="saveOffset(pickedAmounts())"
-        >
-          Spara
-        </button>
+        @if (offsetError(); as error) {
+          <app-callout data-offset-error variant="danger" class="shrink-0">{{ error }}</app-callout>
+        }
+        <ng-container sheet-footer>
+          <button
+            type="button"
+            data-offset-cancel
+            class="btn btn-ghost"
+            [disabled]="saving()"
+            (click)="offsetting.set(false)"
+          >
+            Avbryt
+          </button>
+          <button
+            type="submit"
+            data-offset-save
+            class="btn btn-primary flex-1"
+            [appOfflineDisabled]="saving() || !offsetState().valid"
+          >
+            Spara kvittning
+          </button>
+        </ng-container>
       </app-sheet>
     }
 
@@ -975,27 +999,29 @@ export class TransactionDetailsPage {
     });
   }
 
-  protected isPicked(id: number): boolean {
-    return this.offsetPicks().some((p) => p.purchase.id === id);
-  }
+  /** The candidates not yet picked; the picked ones are listed with their amounts above. */
+  protected readonly unpickedCandidates = computed(() => {
+    const candidates = this.offsetCandidates();
+    if (candidates === null) return null;
+    const picked = new Set(this.offsetPicks().map((p) => p.purchase.id));
+    return candidates.filter((c) => !picked.has(c.id));
+  });
 
-  /** Picks a purchase, prefilled with what is left of it, or unpicks it. */
-  protected togglePick(candidate: OffsetCandidate): void {
+  /** Picks a purchase, prefilled with what is left of it (ADR 0019). */
+  protected addPick(candidate: OffsetCandidate): void {
     const refund = this.details()?.amount.amount ?? 0;
     this.offsetPicks.update((picks) =>
-      this.isPicked(candidate.id)
-        ? unpick(picks, candidate.id)
-        : pick(
-            picks,
-            {
-              id: candidate.id,
-              description: candidate.description,
-              amount: candidate.amount,
-              date: candidate.date,
-            },
-            candidate.remaining,
-            refund,
-          ),
+      pick(
+        picks,
+        {
+          id: candidate.id,
+          description: candidate.description,
+          amount: candidate.amount,
+          date: candidate.date,
+        },
+        candidate.remaining,
+        refund,
+      ),
     );
   }
 
@@ -1020,6 +1046,8 @@ export class TransactionDetailsPage {
   protected saveOffset(offsets: OffsetAmountRequest[]): void {
     const details = this.details();
     if (details === null || this.saving()) return;
+    // Enter in an amount submits the sheet; it saves only what Spara would.
+    if (offsets.length > 0 && !this.offsetState().valid) return;
     this.saving.set(true);
     this.categoryError.set(null);
     this.offsetError.set(null);
