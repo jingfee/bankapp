@@ -23,6 +23,6 @@ Rules:
 
 ## Consequences
 
-- The link moves from `transactions.offsets_transaction_id` to a table of (refund, purchase, amount). Existing links become one offset amount equal to the refund's full amount.
+- The link moves from `transactions.offsets_transaction_id` to a table of (refund, purchase, amount). Existing links become one offset amount equal to the refund's full amount. Existing purchases whose refunds already add up to more than them are kept as they are; the limit is checked only when the owner saves an offset, so the move changes no past month.
 - Overview totals, drill-downs, owner's part and the settlement balance count each offset amount separately; owner's part is rounded per offset amount.
 - The purchase picker can no longer rank by closeness of amount alone, since a refund may be larger than any single purchase; it lists purchases by date, within 90 days before the refund, closest amount match first when one fits within max(2 kr, 2%).
