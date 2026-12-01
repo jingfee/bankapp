@@ -334,7 +334,10 @@ interface SharedRow {
           </div>
 
           <div class="flex min-w-0 flex-col gap-4">
-            <section data-ratio-card class="card flex flex-col gap-4 p-5 sm:p-6">
+            <section
+              data-ratio-card
+              class="card flex flex-wrap items-center gap-x-3 gap-y-1 p-4 sm:p-5"
+            >
               <h2 class="eyebrow">Hushållsandel</h2>
               @if (sharesFailed()) {
                 <app-read-failed
@@ -343,79 +346,25 @@ interface SharedRow {
               } @else if (sharesLoading()) {
                 <app-skeleton shape="card" />
               } @else {
-                @if (current()) {
-                  <p data-ratio-heading class="amount text-4xl">
-                    {{ sliderValue() }}/{{ 100 - sliderValue() }}
+                @let inForce = current();
+                @if (inForce) {
+                  <p data-ratio-heading class="amount text-xl">
+                    {{ inForce.percent }}/{{ 100 - inForce.percent }}
                   </p>
+                  <span data-ratio-since class="min-w-0 truncate text-sm text-muted"
+                    >sedan {{ inForce.from | shortDate }}</span
+                  >
                 } @else {
-                  <p data-ratio-heading class="card-title">Ingen hushållsandel inställd</p>
+                  <p data-ratio-heading class="text-sm">Ingen hushållsandel inställd</p>
                 }
-                <input
-                  type="range"
-                  data-slider
-                  class="slider"
-                  min="1"
-                  max="99"
-                  [attr.aria-label]="ownersCapital() + ' andel i procent'"
-                  [value]="sliderValue()"
-                  [style.--fill.%]="sliderValue()"
-                  (input)="slider.set(+value($event))"
-                />
-                @if (sliderChanged()) {
-                  <div class="expand-in flex flex-wrap items-center justify-between gap-3">
-                    <p data-slider-note class="text-sm text-muted">
-                      Gäller från {{ todayText() }}. Tidigare månader ändras inte.
-                    </p>
-                    <button
-                      type="button"
-                      data-save-slider
-                      class="btn btn-primary btn-sm"
-                      [appOfflineDisabled]="saving()"
-                      (click)="saveSlider()"
-                    >
-                      Spara
-                    </button>
-                  </div>
-                }
-
-                <ul class="divide-y divide-line">
-                  @for (entry of history(); track entry.from) {
-                    <li
-                      data-ratio-entry
-                      class="flex flex-wrap items-center justify-between gap-2 py-2"
-                    >
-                      <span class="text-sm">
-                        <span class="font-medium"
-                          >{{ entry.percent }}/{{ 100 - entry.percent }}</span
-                        >
-                        <span class="text-muted"> · från {{ entry.from | shortDate }}</span>
-                      </span>
-                      <app-menu
-                        label="Åtgärder för hushållsandelen från {{ entry.from | shortDate }}"
-                      >
-                        <button
-                          appMenuItem
-                          type="button"
-                          data-edit
-                          [appOfflineDisabled]="saving()"
-                          (click)="startEdit(entry)"
-                        >
-                          Ändra
-                        </button>
-                        <button
-                          appMenuItem
-                          type="button"
-                          data-remove
-                          [danger]="true"
-                          [appOfflineDisabled]="saving() || ratio().length === 1"
-                          (click)="removing.set(entry)"
-                        >
-                          Ta bort…
-                        </button>
-                      </app-menu>
-                    </li>
-                  }
-                </ul>
+                <button
+                  type="button"
+                  data-change-ratio
+                  class="btn btn-secondary btn-sm ml-auto whitespace-nowrap"
+                  (click)="ratioOpen.set(true)"
+                >
+                  {{ inForce ? 'Ändra' : 'Ställ in' }}
+                </button>
               }
             </section>
 
@@ -514,6 +463,80 @@ interface SharedRow {
         </ul>
       </ng-template>
     </app-page>
+
+    @if (ratioOpen()) {
+      <app-sheet
+        data-ratio-sheet
+        heading="Hushållsandel"
+        [dismissible]="!saving()"
+        (closed)="closeRatio()"
+        (submitted)="submitRatio()"
+      >
+        <p data-ratio-big class="amount text-4xl">{{ sliderValue() }}/{{ 100 - sliderValue() }}</p>
+        <p class="text-sm text-muted">{{ ownersCapital() }} / {{ partnersCapital() }}</p>
+        <input
+          type="range"
+          data-slider
+          class="slider"
+          min="1"
+          max="99"
+          [attr.aria-label]="ownersCapital() + ' andel i procent'"
+          [value]="sliderValue()"
+          [style.--fill.%]="sliderValue()"
+          (input)="slider.set(+value($event))"
+        />
+        @if (sliderChanged()) {
+          <p data-slider-note class="expand-in text-sm text-muted">
+            Gäller från {{ todayText() }}. Tidigare månader ändras inte.
+          </p>
+        }
+        <ul class="divide-y divide-line">
+          @for (entry of history(); track entry.from) {
+            <li data-ratio-entry class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span class="text-sm">
+                <span class="font-medium">{{ entry.percent }}/{{ 100 - entry.percent }}</span>
+                <span class="text-muted"> · från {{ entry.from | shortDate }}</span>
+              </span>
+              <app-menu label="Åtgärder för hushållsandelen från {{ entry.from | shortDate }}">
+                <button
+                  appMenuItem
+                  type="button"
+                  data-edit
+                  [appOfflineDisabled]="saving()"
+                  (click)="startEdit(entry)"
+                >
+                  Ändra
+                </button>
+                <button
+                  appMenuItem
+                  type="button"
+                  data-remove
+                  [danger]="true"
+                  [appOfflineDisabled]="saving() || ratio().length === 1"
+                  (click)="removing.set(entry)"
+                >
+                  Ta bort…
+                </button>
+              </app-menu>
+            </li>
+          }
+        </ul>
+        @if (error(); as message) {
+          <app-callout variant="danger">{{ message }}</app-callout>
+        }
+        <ng-container sheet-footer>
+          <button type="button" class="btn btn-ghost" (click)="closeRatio()">Avbryt</button>
+          <button
+            type="submit"
+            data-save-slider
+            class="btn btn-primary flex-1"
+            [appOfflineDisabled]="saving()"
+          >
+            Spara
+          </button>
+        </ng-container>
+      </app-sheet>
+    }
 
     @let editEntry = editingEntry();
     @if (editEntry) {
@@ -634,6 +657,8 @@ export class DelatPage {
     [...(this.sharesStore.householdRatio() ?? [])].sort((a, b) => a.from.localeCompare(b.from)),
   );
   protected readonly slider = signal<number | null>(null);
+  /** The sheet with the slider and the history is open. */
+  protected readonly ratioOpen = signal(false);
   protected readonly editing = signal<string | null>(null);
   /** The ratio entry being removed, awaiting confirmation. */
   protected readonly removing = signal<HouseholdRatioEntry | null>(null);
@@ -859,11 +884,22 @@ export class DelatPage {
     });
   }
 
-  protected saveSlider(): void {
+  protected closeRatio(): void {
+    this.ratioOpen.set(false);
+    this.slider.set(null);
+    this.error.set(null);
+  }
+
+  /** Spara in the ratio sheet: saves a changed slider from today, or just closes. */
+  protected submitRatio(): void {
+    if (!this.sliderChanged()) {
+      this.closeRatio();
+      return;
+    }
     const percent = this.sliderValue();
     const from = today();
     this.saveRatio([...this.ratio().filter((e) => e.from !== from), { from, percent }], () =>
-      this.slider.set(null),
+      this.closeRatio(),
     );
   }
 

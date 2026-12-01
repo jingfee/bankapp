@@ -148,6 +148,12 @@ describe('DelatPage', () => {
     scope.querySelector<HTMLButtonElement>('[data-menu-trigger]')!.click();
     await fixture.whenStable();
   };
+  /** Opens the Hushållsandel sheet from the card's Ändra button. */
+  const openRatio = async (fixture: { whenStable(): Promise<unknown> }, page: HTMLElement) => {
+    page.querySelector<HTMLButtonElement>('[data-change-ratio]')!.click();
+    await fixture.whenStable();
+    return document.querySelector<HTMLElement>('[data-ratio-sheet]')!;
+  };
   const type = (input: HTMLInputElement, value: string) => {
     input.value = value;
     input.dispatchEvent(new Event('input'));
@@ -526,7 +532,7 @@ describe('DelatPage', () => {
   });
 
   describe('the household ratio', () => {
-    it('shows the ratio in force today, large, with the entry in force first in the history', async () => {
+    it('shows the ratio in force today as one row with since-date and Ändra', async () => {
       const { page } = await render({
         ratio: [
           { from: '2026-01-01', percent: 60 },
@@ -536,34 +542,52 @@ describe('DelatPage', () => {
       });
 
       expect(text(page.querySelector('[data-ratio-heading]'))).toBe('55/45');
-      expect([...page.querySelectorAll('[data-ratio-entry]')].map((e) => text(e))).toEqual([
+      expect(text(page.querySelector('[data-ratio-since]'))).toBe('sedan 1 juli');
+      expect(text(page.querySelector('[data-change-ratio]'))).toBe('Ändra');
+      expect(page.querySelector('[data-slider]')).toBeNull();
+      expect(page.querySelector('[data-ratio-entry]')).toBeNull();
+    });
+
+    it('lists the history in the sheet, the entry in force first', async () => {
+      const { fixture, page } = await render({
+        ratio: [
+          { from: '2026-01-01', percent: 60 },
+          { from: '2026-07-01', percent: 55 },
+          { from: '2999-01-01', percent: 50 },
+        ],
+      });
+      const sheet = await openRatio(fixture, page);
+
+      expect([...sheet.querySelectorAll('[data-ratio-entry]')].map((e) => text(e))).toEqual([
         expect.stringContaining('55/45'),
         expect.stringContaining('1 jan 2999'),
         expect.stringContaining('1 jan'),
       ]);
     });
 
-    it('says none is set before the first entry', async () => {
+    it('says none is set before the first entry, with Ställ in', async () => {
       const { page } = await render({ ratio: [], shares: [] });
 
       expect(text(page.querySelector('[data-ratio-heading]'))).toContain('Ingen');
+      expect(text(page.querySelector('[data-change-ratio]'))).toBe('Ställ in');
     });
 
-    it('reveals what a change means and saves a dated entry from today', async () => {
+    it('reveals what a change means and saves a dated entry from today, closing the sheet', async () => {
       const { fixture, page } = await render();
-      const slider = page.querySelector<HTMLInputElement>('[data-slider]')!;
+      const sheet = await openRatio(fixture, page);
+      const slider = sheet.querySelector<HTMLInputElement>('[data-slider]')!;
       expect(slider.min).toBe('1');
       expect(slider.max).toBe('99');
       expect(slider.value).toBe('60');
-      expect(page.querySelector('[data-slider-note]')).toBeNull();
+      expect(sheet.querySelector('[data-slider-note]')).toBeNull();
 
       type(slider, '50');
       await fixture.whenStable();
-      expect(text(page.querySelector('[data-ratio-heading]'))).toBe('50/50');
-      expect(text(page.querySelector('[data-slider-note]'))).toBe(
+      expect(text(sheet.querySelector('[data-ratio-big]'))).toBe('50/50');
+      expect(text(sheet.querySelector('[data-slider-note]'))).toBe(
         `Gäller från ${today}. Tidigare månader ändras inte.`,
       );
-      page.querySelector<HTMLButtonElement>('[data-save-slider]')!.click();
+      sheet.querySelector<HTMLButtonElement>('[data-save-slider]')!.click();
 
       const entries = [
         { from: '2026-01-01', percent: 60 },
@@ -575,8 +599,26 @@ describe('DelatPage', () => {
       sharesStore.householdRatioInForceFrom.set(today);
       await fixture.whenStable();
 
+      expect(document.querySelector('[data-ratio-sheet]')).toBeNull();
       expect(text(page.querySelector('[data-ratio-heading]'))).toBe('50/50');
-      expect(page.querySelector('[data-slider-note]')).toBeNull();
+    });
+
+    it('closes without saving when nothing changed or on Avbryt', async () => {
+      const { fixture, page } = await render();
+      let sheet = await openRatio(fixture, page);
+      sheet.querySelector<HTMLButtonElement>('[data-save-slider]')!.click();
+      await fixture.whenStable();
+      expect(document.querySelector('[data-ratio-sheet]')).toBeNull();
+
+      sheet = await openRatio(fixture, page);
+      type(sheet.querySelector<HTMLInputElement>('[data-slider]')!, '30');
+      await fixture.whenStable();
+      sheet.querySelector<HTMLButtonElement>('.btn-ghost')!.click();
+      await fixture.whenStable();
+
+      expect(document.querySelector('[data-ratio-sheet]')).toBeNull();
+      expect(text(page.querySelector('[data-ratio-heading]'))).toBe('60/40');
+      expect(callsTo(sharesStore, 'setHouseholdRatio')).toHaveLength(0);
     });
 
     it('shows the balance the settlement read gives after the ratio changes', async () => {
@@ -584,9 +626,10 @@ describe('DelatPage', () => {
         settlement: settlementOf({ balance: 100 }),
       });
 
-      type(page.querySelector<HTMLInputElement>('[data-slider]')!, '50');
+      const sheet = await openRatio(fixture, page);
+      type(sheet.querySelector<HTMLInputElement>('[data-slider]')!, '50');
       await fixture.whenStable();
-      page.querySelector<HTMLButtonElement>('[data-save-slider]')!.click();
+      sheet.querySelector<HTMLButtonElement>('[data-save-slider]')!.click();
       // The shares fact refreshes the settlement as well.
       settlementStore.settlement.set(settlementOf({ balance: 250 }));
       await fixture.whenStable();
@@ -599,9 +642,10 @@ describe('DelatPage', () => {
         ratio: [{ from: today, percent: 60 }],
       });
 
-      type(page.querySelector<HTMLInputElement>('[data-slider]')!, '70');
+      const sheet = await openRatio(fixture, page);
+      type(sheet.querySelector<HTMLInputElement>('[data-slider]')!, '70');
       await fixture.whenStable();
-      page.querySelector<HTMLButtonElement>('[data-save-slider]')!.click();
+      sheet.querySelector<HTMLButtonElement>('[data-save-slider]')!.click();
 
       expect(callsTo(sharesStore, 'setHouseholdRatio')).toEqual([[[{ from: today, percent: 70 }]]]);
     });
@@ -614,7 +658,8 @@ describe('DelatPage', () => {
         ],
       });
 
-      const entries = page.querySelectorAll('[data-ratio-entry]');
+      const sheet = await openRatio(fixture, page);
+      const entries = sheet.querySelectorAll('[data-ratio-entry]');
       await openMenu(fixture, entries[1]!);
       entries[1]!.querySelector<HTMLButtonElement>('[data-edit]')!.click();
       await fixture.whenStable();
@@ -634,8 +679,9 @@ describe('DelatPage', () => {
     it('does not send a percentage outside 1 to 99', async () => {
       const { fixture, page } = await render();
 
-      await openMenu(fixture, page.querySelector('[data-ratio-entry]')!);
-      page.querySelector<HTMLButtonElement>('[data-edit]')!.click();
+      const sheet = await openRatio(fixture, page);
+      await openMenu(fixture, sheet.querySelector('[data-ratio-entry]')!);
+      document.querySelector<HTMLButtonElement>('[data-edit]')!.click();
       await fixture.whenStable();
       type(document.querySelector<HTMLInputElement>('[data-edit-percent]')!, '100');
       document.querySelector<HTMLButtonElement>('[data-save-edit]')!.click();
@@ -652,7 +698,8 @@ describe('DelatPage', () => {
         ],
       });
 
-      const entries = page.querySelectorAll('[data-ratio-entry]');
+      const sheet = await openRatio(fixture, page);
+      const entries = sheet.querySelectorAll('[data-ratio-entry]');
       await openMenu(fixture, entries[1]!);
       entries[1]!.querySelector<HTMLButtonElement>('[data-remove]')!.click();
       await fixture.whenStable();
@@ -665,8 +712,8 @@ describe('DelatPage', () => {
       sharesStore.householdRatioInForceFrom.set('2026-07-01');
       await fixture.whenStable();
 
-      await openMenu(fixture, page.querySelector('[data-ratio-entry]')!);
-      expect(page.querySelector<HTMLButtonElement>('[data-remove]')!.disabled).toBe(true);
+      await openMenu(fixture, document.querySelector('[data-ratio-sheet] [data-ratio-entry]')!);
+      expect(document.querySelector<HTMLButtonElement>('[data-remove]')!.disabled).toBe(true);
     });
   });
 
