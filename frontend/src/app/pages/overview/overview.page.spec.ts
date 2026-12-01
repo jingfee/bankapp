@@ -278,17 +278,26 @@ describe('OverviewPage', () => {
       expect(card(page)?.getAttribute('href')).toBe('/delat?manad=2026-10');
     });
 
-    it('marks a past month with a check and no violet, and the current one with the violet exchange badge', async () => {
+    it('gives a past month a neutral badge, never a check, and the current one the violet one', async () => {
       const past = await viewing('2026-10', {
         balance: 0,
         periods: [period('2026-11'), period('2026-10', { paid: 800 })],
         balanceSettings: [],
       });
-      expect(text(card(past)?.querySelector('[data-settlement-badge]'))).toBe('✓');
+      // A period records what was shared, not that it was paid (ADR 0020).
+      const badge = card(past)?.querySelector('[data-settlement-badge]');
+      expect(text(badge)).toBe('⇄');
+      expect(badge?.classList.contains('settlement-badge-past')).toBe(true);
+      expect(text(card(past))).not.toContain('✓');
       expect(card(past)?.classList.contains('settlement-row-open')).toBe(false);
 
       const { page: open } = await render(overview(), accountsOf([]), 4312);
       expect(text(card(open)?.querySelector('[data-settlement-badge]'))).toBe('⇄');
+      expect(
+        card(open)
+          ?.querySelector('[data-settlement-badge]')
+          ?.classList.contains('settlement-badge-past'),
+      ).toBe(false);
       expect(card(open)?.classList.contains('settlement-row-open')).toBe(true);
     });
 
