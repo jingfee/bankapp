@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by [0020](0020-settlement-periods-are-calendar-months.md)
 ---
 
 # Settlement periods are months the owner closes, not stretches between settlements
