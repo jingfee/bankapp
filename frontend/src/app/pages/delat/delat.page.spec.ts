@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import type {
   CategoriesResponse,
   Category,
@@ -332,8 +332,9 @@ describe('DelatPage', () => {
     it('shows the current month first, with ingående, one row per transaction and the live balance', async () => {
       const { page } = await render({ settlement });
 
-      const open = page.querySelector('[data-current-period]')!;
-      expect(text(open.querySelector('h2'))).toBe('November 2026 · pågående');
+      const open = page.querySelector('[data-period-card]')!;
+      expect(text(open.querySelector('[data-period-title]'))).toBe('November 2026');
+      expect(text(open.querySelector('[data-period-pill]'))).toBe('Pågår');
       expect(text(open.querySelector('[data-carried-in]'))).toBe('50,00 kr');
       expect([...open.querySelectorAll('[data-item]')].map((i) => text(i))).toEqual([
         expect.stringContaining('ICA'),
@@ -373,9 +374,9 @@ describe('DelatPage', () => {
           periods: [period(), past('2026-10', { items: [item] })],
         }),
       });
-      page.querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!.click();
+      page.querySelector<HTMLButtonElement>('[data-previous-month]')!.click();
       await fixture.whenStable();
-      const closed = page.querySelector('[data-past-period]')!;
+      const closed = page.querySelector('[data-period-card]')!;
       expect(closed.querySelector('[data-item]')).toBeNull();
 
       closed
@@ -392,19 +393,57 @@ describe('DelatPage', () => {
       expect(closed.querySelector('[data-item]')).toBeNull();
     });
 
-    it('expands the past months on request', async () => {
+    it('steps back to a past month and forward again, only changing the period card', async () => {
       const { fixture, page } = await render({ settlement });
-      expect(page.querySelector('[data-past-period]')).toBeNull();
+      const next = () => page.querySelector<HTMLButtonElement>('[data-next-month]')!;
+      expect(next().disabled).toBe(true);
+      expect(
+        page.querySelector('[data-balance-card]')!.querySelector('[data-open-setting]'),
+      ).not.toBeNull();
 
-      page.querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!.click();
+      page.querySelector<HTMLButtonElement>('[data-previous-month]')!.click();
       await fixture.whenStable();
 
-      const closed = page.querySelector('[data-past-period]')!;
-      expect(text(closed.querySelector('h2'))).toBe('Oktober 2026');
+      const closed = page.querySelector('[data-period-card]')!;
+      expect(page.querySelector<HTMLButtonElement>('[data-previous-month]')!.disabled).toBe(true);
+      expect(next().disabled).toBe(false);
+      expect(text(closed.querySelector('[data-period-title]'))).toBe('Oktober 2026');
+      expect(text(closed.querySelector('[data-period-pill]'))).toBe('Avslutad');
       expect(text(closed.querySelector('[data-carried-in]'))).toBe('50,00 kr');
       expect(text(closed.querySelector('[data-payment]'))).toBe('200,00 kr');
       expect(text(closed.querySelector('[data-carried-out]'))).toBe('50,00 kr');
+
+      next().click();
+      await fixture.whenStable();
+      expect(text(page.querySelector('[data-period-title]'))).toBe('November 2026');
     });
+  });
+
+  describe('the month in the address', () => {
+    const periods = [period(), past('2026-10'), past('2026-09')];
+    const opened = async (manad: string) => {
+      const route = TestBed.inject(ActivatedRoute);
+      route.snapshot.queryParams = { manad };
+      return render({ settlement: settlementOf({ periods }) });
+    };
+
+    it('opens on that month', async () => {
+      const { page } = await opened('2026-10');
+      expect(text(page.querySelector('[data-period-title]'))).toBe('Oktober 2026');
+    });
+
+    it.each(['2027-03', '2020-01', 'oktober', ''])(
+      'falls back to the current month for %j',
+      async (manad) => {
+        const { page } = await opened(manad);
+        expect(text(page.querySelector('[data-period-title]'))).toBe('November 2026');
+      },
+    );
+  });
+
+  it('has no violet glow on the balance card', async () => {
+    const { page } = await render();
+    expect(page.querySelector('.glow-violet')).toBeNull();
   });
 
   it('cancels the balance form and forgets what was typed', async () => {
@@ -429,12 +468,12 @@ describe('DelatPage', () => {
         periods: [period(), past('2026-10'), past('2026-09')],
       }),
     });
-    page.querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!.click();
+    page.querySelector<HTMLButtonElement>('[data-previous-month]')!.click();
     await fixture.whenStable();
-    expect(text(page)).not.toContain('Avsluta');
+    expect(text(page)).not.toContain('Avsluta månad');
     expect(text(page)).not.toContain('Ångra');
     expect(text(page)).not.toContain('inte avslutad');
-    expect(page.querySelectorAll('[data-save-report]')).toHaveLength(2);
+    expect(page.querySelectorAll('[data-save-report]')).toHaveLength(1);
   });
 
   describe('the report of a past month', () => {
@@ -444,9 +483,7 @@ describe('DelatPage', () => {
           periods: [period({ month: '2026-11' }), past('2026-10', { reportSaved })],
         }),
       });
-      rendered.page
-        .querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!
-        .click();
+      rendered.page.querySelector<HTMLButtonElement>('[data-previous-month]')!.click();
       await rendered.fixture.whenStable();
       return rendered;
     };
@@ -455,7 +492,7 @@ describe('DelatPage', () => {
       const { page } = await opened(true);
       expect(page.querySelector('[data-report-missing]')).toBeNull();
       // A plain button, not a ⋯ menu: a menu inside the animated card opens out of view.
-      expect(page.querySelector('[data-past-period] [data-menu-trigger]')).toBeNull();
+      expect(page.querySelector('[data-period-card] [data-menu-trigger]')).toBeNull();
       expect(text(page.querySelector('[data-save-report]'))).toBe('Spara rapport igen');
     });
 
