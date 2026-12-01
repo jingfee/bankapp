@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import type { SettlementPeriod } from '@bankapp/shared';
 import { CLOCK, type Clock } from '../clock';
 import type { AppConfig } from '../config/config';
@@ -33,8 +34,8 @@ export class ReportsService {
     const file = this.path(period.month);
     // The reports hold personal data: readable by the app's user only.
     mkdirSync(join(file, '..'), { recursive: true, mode: 0o700 });
-    const partial = `${file}.partial`;
-    rmSync(partial, { force: true });
+    // Its own temporary name, so a scheduled rewrite and a save-again never clash.
+    const partial = `${file}.${randomUUID()}.partial`;
     try {
       // Written under a temporary name, so a failed write never leaves a broken report.
       await workbook.xlsx.writeFile(partial);
