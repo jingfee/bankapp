@@ -1,4 +1,4 @@
-import { ShortDatePipe, shortDate } from '../../formatting/short-date.pipe';
+import { ShortDatePipe } from '../../formatting/short-date.pipe';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -130,7 +130,7 @@ interface SharedRow {
                 <div>
                   <p data-balance class="amount text-4xl">{{ balanceAmount() | money }}</p>
                   <p data-balance-direction class="mt-1 text-sm text-muted">
-                    <app-transfer-text [balance]="settlement().balance ?? 0" />{{ sinceText() }}
+                    <app-transfer-text [balance]="settlement().balance ?? 0" />
                   </p>
                 </div>
               }
@@ -650,16 +650,6 @@ export class DelatPage {
   }
 
   protected readonly balanceAmount = computed(() => Math.abs(this.settlement().balance ?? 0));
-  /** The latest settlement's or balance setting's date, as " · sedan avräkningen <date>". */
-  protected readonly sinceText = computed(() => {
-    const { periods, balanceSettings } = this.settlement();
-    const dates = [
-      balanceSettings[0]?.asOf ?? '',
-      ...periods.flatMap((p) => p.payments.map((payment) => payment.date)),
-    ];
-    const date = dates.sort().at(-1);
-    return date ? ` · sedan avräkningen ${shortDate(date)}` : '';
-  });
   /** The current calendar month (_pågående_), shown first (ADR 0020). */
   protected readonly currentPeriod = computed(() =>
     this.settlement().periods.find((p) => p.current),

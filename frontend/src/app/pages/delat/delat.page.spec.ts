@@ -218,7 +218,7 @@ describe('DelatPage', () => {
       expect(page.querySelector('[data-balance]')).toBeNull();
     });
 
-    it('shows what the partner owes, and since when', async () => {
+    it('shows what the partner owes, with no date', async () => {
       const { page } = await render({
         settlement: settlementOf({
           balance: 312,
@@ -234,7 +234,7 @@ describe('DelatPage', () => {
 
       expect(text(page.querySelector('[data-balance]'))).toBe('312,00 kr');
       expect(text(page.querySelector('[data-balance-direction]'))).toBe(
-        'Att överföra: Robin → Kim · sedan avräkningen 20 okt',
+        'Att överföra: Robin → Kim',
       );
     });
 
