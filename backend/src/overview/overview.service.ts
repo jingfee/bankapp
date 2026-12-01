@@ -136,12 +136,13 @@ export class OverviewService {
     const rows = queryTransactions(this.db, countedIn(month));
 
     const daily: number[] = Array(daysInMonth(month)).fill(0);
-    let uncategorised = 0;
+    // Ids, as a refund offset against several purchases is a row per offset amount.
+    const uncategorised = new Set<number>();
     let deposited = 0;
     const byCategory = new Map<number, OverviewCategory>();
     for (const row of rows) {
       if (row.category === null || row.kind === null) {
-        uncategorised += 1;
+        uncategorised.add(row.id);
         continue;
       }
       if (row.kind === 'transfer') {
@@ -207,6 +208,12 @@ export class OverviewService {
     totals.net = roundOre(totals.income - totals.spending);
     let running = 0;
     const spendingByDay = daily.map((value) => roundOre((running += value)));
-    return { totals, categories: list, uncategorised, spendingByDay, savings: roundOre(deposited) };
+    return {
+      totals,
+      categories: list,
+      uncategorised: uncategorised.size,
+      spendingByDay,
+      savings: roundOre(deposited),
+    };
   }
 }

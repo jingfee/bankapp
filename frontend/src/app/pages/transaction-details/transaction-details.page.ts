@@ -619,7 +619,7 @@ function formatOriginal({ amount, currency }: Money): string {
           <section data-offset-picks class="flex flex-col gap-2 border-t border-line pt-3">
             <h3 class="font-medium">Kvittat belopp</h3>
             @for (p of offsetPicks(); track p.purchase.id) {
-              <label class="flex items-center justify-between gap-3">
+              <div class="flex items-center justify-between gap-3">
                 <span class="flex min-w-0 flex-col [overflow-wrap:anywhere]">
                   <span class="text-sm font-medium">{{ p.purchase.description }}</span>
                   @if (offsetState().over.includes(p.purchase.id)) {
@@ -628,6 +628,15 @@ function formatOriginal({ amount, currency }: Money): string {
                     >
                   }
                 </span>
+                <button
+                  type="button"
+                  class="field-icon shrink-0 text-muted"
+                  [attr.data-offset-unpick]="p.purchase.id"
+                  [attr.aria-label]="'Ta bort ' + p.purchase.description"
+                  (click)="unpickOffset(p.purchase.id)"
+                >
+                  <app-icon name="x" [size]="18" />
+                </button>
                 <input
                   [attr.data-offset-input]="p.purchase.id"
                   type="text"
@@ -637,7 +646,7 @@ function formatOriginal({ amount, currency }: Money): string {
                   [value]="p.text"
                   (input)="setPickText(p.purchase.id, $any($event.target).value)"
                 />
-              </label>
+              </div>
             }
             <p class="flex justify-between text-sm">
               <span class="text-muted">Kvar att fördela</span>
@@ -649,6 +658,9 @@ function formatOriginal({ amount, currency }: Money): string {
               >
             </p>
           </section>
+        }
+        @if (offsetError(); as error) {
+          <app-callout data-offset-error variant="danger">{{ error }}</app-callout>
         }
         <button
           type="button"
@@ -718,6 +730,7 @@ export class TransactionDetailsPage {
   protected readonly offsetCandidates = signal<OffsetCandidate[] | null>(null);
   /** The purchases picked in the kvittning sheet, in the order picked, with their offset amounts. */
   protected readonly offsetPicks = signal<OffsetPick[]>([]);
+  protected readonly offsetError = signal<string | null>(null);
   protected readonly offsetState = computed(() =>
     offsetStatus(this.offsetPicks(), this.details()?.amount.amount ?? 0),
   );
@@ -854,6 +867,7 @@ export class TransactionDetailsPage {
     this.offsetting.set(false);
     this.offsetCandidates.set(null);
     this.offsetPicks.set([]);
+    this.offsetError.set(null);
     this.categoryError.set(null);
     this.similarNote.set(null);
     this.picking.set(false);
@@ -985,6 +999,10 @@ export class TransactionDetailsPage {
     );
   }
 
+  protected unpickOffset(id: number): void {
+    this.offsetPicks.update((picks) => unpick(picks, id));
+  }
+
   protected setPickText(id: number, text: string): void {
     this.offsetPicks.update((picks) =>
       picks.map((p) => (p.purchase.id === id ? { ...p, text } : p)),
@@ -1004,6 +1022,7 @@ export class TransactionDetailsPage {
     if (details === null || this.saving()) return;
     this.saving.set(true);
     this.categoryError.set(null);
+    this.offsetError.set(null);
     this.transactionsStore.setOffset(details.id, offsets).subscribe({
       next: (updated) => {
         this.edited.set(updated);
@@ -1012,10 +1031,10 @@ export class TransactionDetailsPage {
         this.saving.set(false);
       },
       error: (error: unknown) => {
-        this.categoryError.set(
-          saveFailureMessage(error, 'Kvittningen kunde inte sparas. Försök igen.'),
-        );
-        this.offsetting.set(false);
+        const message = saveFailureMessage(error, 'Kvittningen kunde inte sparas. Försök igen.');
+        // In the sheet, which stays open with what the owner entered, else (Ta bort) on the page.
+        if (this.offsetting()) this.offsetError.set(message);
+        else this.categoryError.set(message);
         this.saving.set(false);
       },
     });

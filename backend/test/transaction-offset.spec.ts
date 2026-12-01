@@ -340,6 +340,22 @@ describe('kvitta a refund against its purchase', () => {
       expect(await review()).toEqual([]);
     });
 
+    it('is not listed as uncategorised, nor counted twice as such in the overview', async () => {
+      const hotel = store(-1000, '2026-11-10', 'Scandic');
+      const taxi = store(-500, '2026-11-12', 'Taxi Stockholm');
+      const refund = store(1450, '2026-11-20', 'Lön utlägg');
+      await link(refund, [hotel, 1000], [taxi, 450]).expect(200);
+
+      const listed = (
+        (await api(app).get('/api/transactions').query({ categories: 'none' }).expect(200))
+          .body as { transactions: { id: number }[] }
+      ).transactions.map((t) => t.id);
+      expect(listed.sort()).toEqual([hotel, taxi].sort());
+      const body = (await api(app).get('/api/overview').query({ month: '2026-11' }).expect(200))
+        .body as OverviewResponse;
+      expect(body.uncategorised).toBe(3);
+    });
+
     it('refuses offset amounts that do not add up to the refund, or exceed what is left', async () => {
       const { hotel, taxi, refund } = expenses();
       await link(store(100, '2026-11-20', 'Swish'), [taxi, 100]).expect(200);

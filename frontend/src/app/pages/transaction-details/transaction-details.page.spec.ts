@@ -669,6 +669,28 @@ describe('TransactionDetailsPage', () => {
       expect(saveButton().disabled).toBe(true);
     });
 
+    it('keeps the sheet and its amounts when saving fails, and removes a pick from the list of amounts', async () => {
+      const rendered = await openSheet(details({ amount: sek(450) }), [
+        candidate(purchase, 150),
+        candidate(taxi),
+      ]);
+      click('[data-offset-candidate="3"]');
+      click('[data-offset-candidate="4"]');
+      rendered.fixture.detectChanges();
+      store.failures['setOffset'] = new Error('failed');
+
+      saveButton().click();
+      await rendered.fixture.whenStable();
+
+      expect(document.querySelector('[data-offset-error]')?.textContent).toContain(
+        'kunde inte sparas',
+      );
+      expect(amountInput(4).value).toBe('300');
+      click('[data-offset-unpick="3"]');
+      rendered.fixture.detectChanges();
+      expect(amountInput(3)).toBeNull();
+    });
+
     it('edits an existing offset with its current amounts', async () => {
       const rendered = await openSheet(
         details({ amount: sek(500), offsets: offsetsOf([purchase, 200], [taxi, 300]) }),
