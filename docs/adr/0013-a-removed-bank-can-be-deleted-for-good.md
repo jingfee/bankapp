@@ -14,7 +14,7 @@ Accepted as the cost of deleting for good:
 
 - Past overview months lose the deleted transactions.
 - The settlement balance and past settlement periods change if any of them were shared. What was paid never changes, so the balance moves by their partner's part.
-- Refunds offset against deleted purchases lose the link, keep their category and count in their own month again (Offset).
+- Refunds offset against deleted purchases lose the link and count in their own month again (Offset, ADR 0019).
 - Manual transactions that a deleted transaction replaced come back (Replace).
 - Settlement reports already saved to disk keep the old figures until they are saved again.
 - Nightly backups still hold the data until they rotate out, up to 7 days.

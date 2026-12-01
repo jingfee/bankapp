@@ -20,3 +20,5 @@ The refund likewise takes its purchase's share (ADR 0007), so a fully returned s
 - A month's totals can change after the month is over, when a late refund is offset against an old purchase.
 - A purchase's month in a total is its `date`, so a refund offset against a purchase from before the app went live moves history, not just the current month.
 - Only booked transactions can be offset, because pending ones get a new id when they book.
+
+Amended by [0019](0019-a-refund-can-offset-several-purchases.md): a refund can be divided into offset amounts over several purchases, each counting in its own purchase's month.
