@@ -238,7 +238,7 @@ Linking a money-in transaction, a refund, to the purchases it pays back, such as
 _Avoid_: Match, link (in the UI), reconcile, refund category
 
 **Offset amount** (sv: _Kvittat belopp_):
-The part of a refund offset against one purchase. It is at most what of the purchase is not already offset by other refunds, so a purchase never adds up to less than 0 kr. When the owner picks several purchases, each is prefilled with what is left of it, in the order picked, the last taking what remains of the refund; the owner can change any of them.
+The part of a refund offset against one purchase. A refund's offset amounts add up to exactly its full amount, so a payment that is only partly a refund, such as a salary that includes paid-back expenses, cannot be offset. An offset amount is at most what of the purchase is not already offset by other refunds, so a purchase never adds up to less than 0 kr. When the owner picks several purchases, each is prefilled with what is left of it, in the order picked, the last taking what remains of the refund; the owner can change any of them.
 _Avoid_: Part, portion, allocation, split
 
 ### Sharing
