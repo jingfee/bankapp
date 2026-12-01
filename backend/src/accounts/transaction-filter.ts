@@ -1,6 +1,6 @@
 import { and, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { isDay } from '../calendar';
-import { categories, transactions } from '../db/schema';
+import { categories, offsetAmounts, transactions } from '../db/schema';
 
 /** What the owner searches and filters transactions by; every part is optional and they combine with AND. */
 export interface TransactionFilter {
@@ -127,7 +127,13 @@ export function filterCondition(filter: TransactionFilter): SQL | undefined {
     conditions.push(
       or(
         inArray(categories.id, filter.categoryIds),
-        filter.uncategorised ? isNull(transactions.subcategoryId) : undefined,
+        // A refund offset against several purchases has their categories, not none (ADR 0019).
+        filter.uncategorised
+          ? and(
+              isNull(transactions.subcategoryId),
+              sql`not exists (select 1 from ${offsetAmounts} where ${offsetAmounts.refundId} = ${transactions.id})`,
+            )
+          : undefined,
       ),
     );
   }

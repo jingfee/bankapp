@@ -5,7 +5,7 @@ import type { AppDatabase } from '../src/db/database';
 import { DATABASE } from '../src/db/database.module';
 import { accounts, connections, subcategories, transactions } from '../src/db/schema';
 import { queryTransactions, summariseTransactions } from '../src/transactions/query';
-import { FakeEnableBankingClient, testConfig } from './support';
+import { FakeEnableBankingClient, testConfig, storeOffset } from './support';
 
 describe('the transaction query', () => {
   let app: INestApplication;
@@ -110,7 +110,7 @@ describe('the transaction query', () => {
   describe('countIn', () => {
     it('puts a kvittad refund in its purchase month, or in its own date', () => {
       const purchase = add('Purchase', { date: '2026-10-30', amount: -100 });
-      add('Refund', { date: '2026-11-03', amount: 40, offsetsTransactionId: purchase });
+      storeOffset(db, add('Refund', { date: '2026-11-03', amount: 40 }), purchase);
       const october = { from: '2026-10-01', before: '2026-11-01' };
       const november = { from: '2026-11-01', before: '2026-12-01' };
       const names = (query: Parameters<typeof queryTransactions>[1]) =>
@@ -126,8 +126,10 @@ describe('the transaction query', () => {
 
     it('carries the purchase date and the category on the row', () => {
       const purchase = add('Purchase', { date: '2026-10-30' });
-      add('Refund', { date: '2026-11-03', offsetsTransactionId: purchase });
-      const refund = queryTransactions(db).find((t) => t.description === 'Refund')!;
+      storeOffset(db, add('Refund', { date: '2026-11-03', amount: 40 }), purchase);
+      const refund = queryTransactions(db, { byOffsetAmount: true }).find(
+        (t) => t.description === 'Refund',
+      )!;
       expect(refund.purchaseDate).toBe('2026-10-30');
       expect(refund.kind).toBeNull();
     });

@@ -386,7 +386,7 @@ describe('GET /api/transactions', () => {
         remittanceInformation: ['Lunch', 'Rome'],
         referenceNumber: '12345',
         note: 'Team trip',
-        offsets: null,
+        offsets: [],
         refunds: [],
         netAmount: null,
         raw: JSON.stringify(raw),

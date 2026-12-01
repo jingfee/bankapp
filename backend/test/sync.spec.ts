@@ -403,7 +403,6 @@ describe('the initial sync', () => {
           subcategoryId: expect.any(Number) as number,
           categoryConfirmed: false,
           categoryConfirmedAt: null,
-          offsetsTransactionId: null,
           share: null,
           paidBy: 'owner',
           replacesTransactionId: null,

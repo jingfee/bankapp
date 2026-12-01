@@ -158,6 +158,7 @@ describe('OverviewPage', () => {
     share: { option: 'me', percent: 100, source: 'default' },
     ownerPart: -10,
     paidBy: 'owner',
+    offsetCount: 0,
     ...overrides,
   });
 

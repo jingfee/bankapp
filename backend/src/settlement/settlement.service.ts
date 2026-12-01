@@ -178,9 +178,10 @@ export class SettlementService {
    * Every transaction from `from` on, with its share resolved. Transfers other than settlements
    * stay in: which of them move the balance is the replay's rule. Hidden accounts and the days
    * before an account was first connected are left out; pending and uncategorised ones count.
+   * A kvittad refund is one per offset amount, each with its purchase's share (ADR 0019).
    */
   private replayTransactions(from: string): ReplayTransaction[] {
-    return queryTransactions(this.db, { from, sinceConnected: true }).map(
+    return queryTransactions(this.db, { from, sinceConnected: true, byOffsetAmount: true }).map(
       (row): ReplayTransaction => ({
         id: row.id,
         date: row.date,

@@ -18,10 +18,13 @@ import type {
   AccountType,
   Category,
   Money,
+  OffsetAmountRequest,
+  OffsetCandidate,
   ShareOption,
-  Transaction,
   TransactionDetails,
 } from '@bankapp/shared';
+import { formatAmountInput, parseAmount } from '../../formatting/amount';
+import { offsetStatus, pick, unpick, type OffsetPick } from './offset-picks';
 import { Callout } from '../../callout/callout';
 import { ReadFailed } from '../../offline/not-saved';
 import { Confirm } from '../../confirm/confirm';
@@ -230,6 +233,8 @@ function formatOriginal({ amount, currency }: Money): string {
                       >
                         @if (t.category; as c) {
                           {{ c.category.name }} / {{ c.subcategory.name }}
+                        } @else if (t.offsets.length > 1) {
+                          Flera kategorier
                         } @else {
                           Okategoriserad
                         }
@@ -238,7 +243,7 @@ function formatOriginal({ amount, currency }: Money): string {
                     @if (t.category?.confirmed === false) {
                       <span data-category-guessed-note class="pill pill-guess">Gissad</span>
                     }
-                    @if (t.offsets === null) {
+                    @if (t.offsets.length === 0) {
                       <button
                         type="button"
                         data-category-button
@@ -252,7 +257,7 @@ function formatOriginal({ amount, currency }: Money): string {
                     }
                   </div>
                   @if (t.category; as c) {
-                    @if (!c.confirmed && t.offsets === null) {
+                    @if (!c.confirmed && t.offsets.length === 0) {
                       <div
                         data-guess-bar
                         class="flex items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3"
@@ -269,7 +274,7 @@ function formatOriginal({ amount, currency }: Money): string {
                         </button>
                       </div>
                     }
-                    @if (t.offsets === null) {
+                    @if (t.offsets.length === 0) {
                       <button
                         type="button"
                         data-remove-category
@@ -281,8 +286,12 @@ function formatOriginal({ amount, currency }: Money): string {
                       </button>
                     }
                   }
-                  @if (t.offsets !== null) {
+                  @if (t.offsets.length === 1) {
                     <p class="text-sm text-muted">Följer köpets kategori.</p>
+                  } @else if (t.offsets.length > 1) {
+                    <p class="text-sm text-muted">
+                      Varje kvittat belopp följer sitt köps kategori.
+                    </p>
                   }
                   @if (categoryError(); as error) {
                     <app-callout variant="danger">{{ error }}</app-callout>
@@ -311,7 +320,8 @@ function formatOriginal({ amount, currency }: Money): string {
                     <span data-share-source class="text-sm text-muted">{{ shareSource() }}</span>
                   </div>
                   <span data-share-name class="sr-only">{{ shareName() }}</span>
-                  @if (t.offsets; as purchase) {
+                  @if (t.offsets.length === 1) {
+                    @let purchase = t.offsets[0]!.purchase;
                     <a
                       data-share-purchase
                       [routerLink]="['/transaktioner', purchase.id]"
@@ -319,6 +329,10 @@ function formatOriginal({ amount, currency }: Money): string {
                     >
                       {{ purchase.description }} →
                     </a>
+                  } @else if (t.offsets.length > 1) {
+                    <p data-share-purchases class="text-sm text-muted">
+                      Varje kvittat belopp följer sitt köps andel.
+                    </p>
                   } @else {
                     <app-share-control
                       [value]="t.share.option"
@@ -335,7 +349,7 @@ function formatOriginal({ amount, currency }: Money): string {
                     <div
                       data-share-bar
                       class="bar-grow h-full bg-accent transition-[width] duration-500"
-                      [style.width.%]="t.share.percent"
+                      [style.width.%]="sharePercent()"
                     ></div>
                   </div>
                   <div class="flex justify-between gap-3 text-sm">
@@ -352,7 +366,7 @@ function formatOriginal({ amount, currency }: Money): string {
                       }}</span>
                     </span>
                   </div>
-                  @if (t.offsets === null && t.share.source === 'transaction') {
+                  @if (t.offsets.length === 0 && t.share.source === 'transaction') {
                     <button
                       type="button"
                       data-remove-share
@@ -368,36 +382,78 @@ function formatOriginal({ amount, currency }: Money): string {
                   }
                 </section>
 
-                @if (t.offsets; as purchase) {
+                @if (t.offsets.length > 0) {
                   <section data-offsets class="card flex flex-col gap-3 p-4 sm:p-5">
-                    <h2 class="card-title">Kvittad mot</h2>
-                    <a
-                      data-offsets-purchase
-                      [routerLink]="['/transaktioner', purchase.id]"
-                      class="tx-row flex justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5"
-                    >
-                      <span class="flex min-w-0 flex-col">
-                        <span class="font-medium [overflow-wrap:anywhere]">{{
-                          purchase.description
-                        }}</span>
-                        <span class="text-sm text-muted">{{ purchase.date | shortDate }}</span>
-                      </span>
-                      <span class="amount shrink-0">{{
-                        purchase.amount.amount | money: purchase.amount.currency
-                      }}</span>
-                    </a>
+                    <h2 class="card-title">
+                      {{
+                        t.offsets.length === 1
+                          ? 'Kvittad mot'
+                          : 'Kvittad mot ' + t.offsets.length + ' köp'
+                      }}
+                    </h2>
+                    <ul class="flex flex-col gap-1">
+                      @for (offset of t.offsets; track offset.purchase.id) {
+                        <li>
+                          <a
+                            [attr.data-offsets-purchase]="offset.purchase.id"
+                            [routerLink]="['/transaktioner', offset.purchase.id]"
+                            class="tx-row flex justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5"
+                          >
+                            <span class="flex min-w-0 flex-col">
+                              <span class="font-medium [overflow-wrap:anywhere]">{{
+                                offset.purchase.description
+                              }}</span>
+                              <span class="text-sm text-muted">
+                                {{ offset.purchase.date | shortDate }} ·
+                                {{ offset.category?.subcategory?.name ?? 'Okategoriserad' }}
+                              </span>
+                            </span>
+                            <span class="flex shrink-0 flex-col items-end">
+                              <span data-offset-amount class="amount text-positive">{{
+                                offset.amount.amount | money: offset.amount.currency
+                              }}</span>
+                              @if (t.offsets.length > 1) {
+                                <span class="amount text-sm text-muted"
+                                  >av
+                                  {{
+                                    offset.purchase.amount.amount
+                                      | money: offset.purchase.amount.currency
+                                  }}</span
+                                >
+                              }
+                            </span>
+                          </a>
+                        </li>
+                      }
+                    </ul>
                     <p class="text-sm text-muted">
-                      Räknas i köpets månad och följer köpets kategori.
+                      {{
+                        t.offsets.length === 1
+                          ? 'Räknas i köpets månad och följer köpets kategori.'
+                          : 'Varje kvittat belopp räknas i sitt köps månad, med köpets kategori och andel.'
+                      }}
                     </p>
-                    <button
-                      type="button"
-                      data-remove-offset
-                      class="btn btn-secondary btn-sm self-start"
-                      [appOfflineDisabled]="saving()"
-                      (click)="setOffset(null)"
-                    >
-                      Ta bort kvittning
-                    </button>
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        data-edit-offset
+                        appOfflineDisabled
+                        class="btn btn-secondary btn-sm"
+                        aria-haspopup="dialog"
+                        (click)="toggleOffset()"
+                      >
+                        Ändra kvittning
+                      </button>
+                      <button
+                        type="button"
+                        data-remove-offset
+                        class="btn btn-ghost btn-sm"
+                        [appOfflineDisabled]="saving()"
+                        (click)="saveOffset([])"
+                      >
+                        Ta bort kvittning
+                      </button>
+                    </div>
                   </section>
                 } @else if (t.amount.amount > 0 && t.status === 'booked') {
                   <section data-offset-picker class="card flex flex-col gap-3 p-4 sm:p-5">
@@ -410,7 +466,7 @@ function formatOriginal({ amount, currency }: Money): string {
                       aria-haspopup="dialog"
                       (click)="toggleOffset()"
                     >
-                      Kvitta mot ett köp
+                      Kvitta mot köp
                     </button>
                   </section>
                 }
@@ -419,22 +475,34 @@ function formatOriginal({ amount, currency }: Money): string {
                   <section data-refunds class="card flex flex-col gap-3 p-4 sm:p-5">
                     <h2 class="card-title">Kvitterat av</h2>
                     <ul class="flex flex-col gap-1">
-                      @for (refund of t.refunds; track refund.id) {
+                      @for (item of t.refunds; track item.refund.id) {
                         <li>
                           <a
-                            [attr.data-refund]="refund.id"
-                            [routerLink]="['/transaktioner', refund.id]"
+                            [attr.data-refund]="item.refund.id"
+                            [routerLink]="['/transaktioner', item.refund.id]"
                             class="tx-row flex justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5"
                           >
                             <span class="flex min-w-0 flex-col">
                               <span class="font-medium [overflow-wrap:anywhere]">{{
-                                refund.description
+                                item.refund.description
                               }}</span>
-                              <span class="text-sm text-muted">{{ refund.date | shortDate }}</span>
+                              <span class="text-sm text-muted">{{
+                                item.refund.date | shortDate
+                              }}</span>
                             </span>
-                            <span class="amount text-positive shrink-0">{{
-                              refund.amount.amount | money: refund.amount.currency
-                            }}</span>
+                            <span class="flex shrink-0 flex-col items-end">
+                              <span class="amount text-positive">{{
+                                item.amount.amount | money: item.amount.currency
+                              }}</span>
+                              @if (item.amount.amount !== item.refund.amount.amount) {
+                                <span class="amount text-sm text-muted"
+                                  >av
+                                  {{
+                                    item.refund.amount.amount | money: item.refund.amount.currency
+                                  }}</span
+                                >
+                              }
+                            </span>
                           </a>
                         </li>
                       }
@@ -474,8 +542,8 @@ function formatOriginal({ amount, currency }: Money): string {
       />
     }
 
-    @if (offsetting()) {
-      <app-sheet heading="Kvitta mot ett köp" (closed)="offsetting.set(false)">
+    @if (offsetting() && details(); as t) {
+      <app-sheet heading="Kvitta mot köp" (closed)="offsetting.set(false)">
         <label class="field">
           <app-icon class="field-icon" name="search" [size]="20" />
           <input
@@ -508,21 +576,38 @@ function formatOriginal({ amount, currency }: Money): string {
           }
           <ul class="flex flex-col gap-1">
             @for (candidate of candidates; track candidate.id) {
+              @let picked = isPicked(candidate.id);
               <li>
                 <button
                   type="button"
                   [attr.data-offset-candidate]="candidate.id"
-                  class="tx-row flex w-full justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-left"
-                  [appOfflineDisabled]="saving()"
-                  (click)="setOffset(candidate.id)"
+                  class="tx-row flex w-full items-center justify-between gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-left"
+                  [class.ring-2]="picked"
+                  [class.ring-accent]="picked"
+                  [attr.aria-pressed]="picked"
+                  (click)="togglePick(candidate)"
                 >
-                  <span class="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+                  <app-icon
+                    class="shrink-0"
+                    [class.text-accent]="picked"
+                    [class.text-muted]="!picked"
+                    [name]="picked ? 'check' : 'plus'"
+                    [size]="20"
+                  />
+                  <span class="flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]">
                     <span class="font-medium">{{ candidate.description }}</span>
                     <span class="text-sm text-muted">{{ candidate.date | shortDate }}</span>
                   </span>
-                  <span class="amount shrink-0">{{
-                    candidate.amount.amount | money: candidate.amount.currency
-                  }}</span>
+                  <span class="flex shrink-0 flex-col items-end">
+                    <span class="amount">{{
+                      candidate.amount.amount | money: candidate.amount.currency
+                    }}</span>
+                    @if (candidate.remaining < -candidate.amount.amount) {
+                      <span data-offset-remaining class="amount text-sm text-muted"
+                        >{{ candidate.remaining | money: candidate.amount.currency }} kvar</span
+                      >
+                    }
+                  </span>
                 </button>
               </li>
             }
@@ -530,6 +615,62 @@ function formatOriginal({ amount, currency }: Money): string {
         } @else {
           <div aria-busy="true"><app-skeleton [count]="3" /></div>
         }
+        @if (offsetPicks().length > 0) {
+          <section data-offset-picks class="flex flex-col gap-2 border-t border-line pt-3">
+            <h3 class="font-medium">Kvittat belopp</h3>
+            @for (p of offsetPicks(); track p.purchase.id) {
+              <div class="flex items-center justify-between gap-3">
+                <span class="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+                  <span class="text-sm font-medium">{{ p.purchase.description }}</span>
+                  @if (offsetState().over.includes(p.purchase.id)) {
+                    <span data-offset-over class="text-sm text-danger"
+                      >Högst {{ p.remaining ?? 0 | money: t.amount.currency }}</span
+                    >
+                  }
+                </span>
+                <button
+                  type="button"
+                  class="field-icon shrink-0 text-muted"
+                  [attr.data-offset-unpick]="p.purchase.id"
+                  [attr.aria-label]="'Ta bort ' + p.purchase.description"
+                  (click)="unpickOffset(p.purchase.id)"
+                >
+                  <app-icon name="x" [size]="18" />
+                </button>
+                <input
+                  [attr.data-offset-input]="p.purchase.id"
+                  type="text"
+                  inputmode="decimal"
+                  class="field-control w-28 shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-right"
+                  [attr.aria-label]="'Kvittat belopp för ' + p.purchase.description"
+                  [value]="p.text"
+                  (input)="setPickText(p.purchase.id, $any($event.target).value)"
+                />
+              </div>
+            }
+            <p class="flex justify-between text-sm">
+              <span class="text-muted">Kvar att fördela</span>
+              <span
+                data-offset-left
+                class="amount"
+                [class.text-danger]="offsetState().left !== 0"
+                >{{ offsetState().left | money: t.amount.currency }}</span
+              >
+            </p>
+          </section>
+        }
+        @if (offsetError(); as error) {
+          <app-callout data-offset-error variant="danger">{{ error }}</app-callout>
+        }
+        <button
+          type="button"
+          data-offset-save
+          class="btn btn-primary"
+          [appOfflineDisabled]="saving() || !offsetState().valid"
+          (click)="saveOffset(pickedAmounts())"
+        >
+          Spara
+        </button>
       </app-sheet>
     }
 
@@ -586,7 +727,13 @@ export class TransactionDetailsPage {
   protected readonly offsetting = signal(false);
   protected readonly offsetSearch = signal('');
   /** Null while the candidates are being fetched. */
-  protected readonly offsetCandidates = signal<Transaction[] | null>(null);
+  protected readonly offsetCandidates = signal<OffsetCandidate[] | null>(null);
+  /** The purchases picked in the kvittning sheet, in the order picked, with their offset amounts. */
+  protected readonly offsetPicks = signal<OffsetPick[]>([]);
+  protected readonly offsetError = signal<string | null>(null);
+  protected readonly offsetState = computed(() =>
+    offsetStatus(this.offsetPicks(), this.details()?.amount.amount ?? 0),
+  );
   private candidateRequest: Subscription | undefined;
 
   private readonly read = this.transactionsStore.details(computed(() => this.id() ?? undefined));
@@ -719,6 +866,8 @@ export class TransactionDetailsPage {
     this.saving.set(false);
     this.offsetting.set(false);
     this.offsetCandidates.set(null);
+    this.offsetPicks.set([]);
+    this.offsetError.set(null);
     this.categoryError.set(null);
     this.similarNote.set(null);
     this.picking.set(false);
@@ -744,6 +893,18 @@ export class TransactionDetailsPage {
     const share = this.details()?.share;
     if (share === undefined || share.option === 'me') return null;
     return shareLabels(this.names())[share.option];
+  });
+
+  /**
+   * The owner's percentage of the amount, for the bar: a refund offset against several
+   * purchases has one share per offset amount, so it is what its owner's part comes to.
+   */
+  protected readonly sharePercent = computed(() => {
+    const t = this.details();
+    if (t === null) return 0;
+    return t.offsets.length > 1 && t.amount.amount !== 0
+      ? (t.ownerPart / t.amount.amount) * 100
+      : t.share.percent;
   });
 
   /** The owner's part of the amount, signed like the amount. */
@@ -777,10 +938,19 @@ export class TransactionDetailsPage {
     });
   }
 
+  /** Opens the kvittning sheet with the purchases the refund is offset against now. */
   protected toggleOffset(): void {
     this.offsetting.update((open) => !open);
     this.categoryError.set(null);
-    if (this.offsetting()) this.searchOffsets('');
+    if (!this.offsetting()) return;
+    this.offsetPicks.set(
+      (this.details()?.offsets ?? []).map(({ purchase, amount }) => ({
+        purchase,
+        remaining: null,
+        text: formatAmountInput(amount.amount),
+      })),
+    );
+    this.searchOffsets('');
   }
 
   protected searchOffsets(text: string): void {
@@ -790,7 +960,14 @@ export class TransactionDetailsPage {
     this.offsetCandidates.set(null);
     this.candidateRequest?.unsubscribe();
     this.candidateRequest = this.transactionsStore.offsetCandidates(details.id, text).subscribe({
-      next: ({ transactions }) => this.offsetCandidates.set(transactions),
+      next: ({ transactions }) => {
+        this.offsetCandidates.set(transactions);
+        // The purchases it is offset against come first, saying what is left of them.
+        const remaining = new Map(transactions.map((c) => [c.id, c.remaining]));
+        this.offsetPicks.update((picks) =>
+          picks.map((p) => ({ ...p, remaining: remaining.get(p.purchase.id) ?? p.remaining })),
+        );
+      },
       error: () => {
         this.offsetting.set(false);
         this.categoryError.set('Köpen kunde inte hämtas. Försök igen senare.');
@@ -798,23 +975,66 @@ export class TransactionDetailsPage {
     });
   }
 
-  /** Offsets this refund against a purchase, or removes the link with null. */
-  protected setOffset(purchaseId: number | null): void {
+  protected isPicked(id: number): boolean {
+    return this.offsetPicks().some((p) => p.purchase.id === id);
+  }
+
+  /** Picks a purchase, prefilled with what is left of it, or unpicks it. */
+  protected togglePick(candidate: OffsetCandidate): void {
+    const refund = this.details()?.amount.amount ?? 0;
+    this.offsetPicks.update((picks) =>
+      this.isPicked(candidate.id)
+        ? unpick(picks, candidate.id)
+        : pick(
+            picks,
+            {
+              id: candidate.id,
+              description: candidate.description,
+              amount: candidate.amount,
+              date: candidate.date,
+            },
+            candidate.remaining,
+            refund,
+          ),
+    );
+  }
+
+  protected unpickOffset(id: number): void {
+    this.offsetPicks.update((picks) => unpick(picks, id));
+  }
+
+  protected setPickText(id: number, text: string): void {
+    this.offsetPicks.update((picks) =>
+      picks.map((p) => (p.purchase.id === id ? { ...p, text } : p)),
+    );
+  }
+
+  protected pickedAmounts(): OffsetAmountRequest[] {
+    return this.offsetPicks().map((p) => ({
+      purchaseId: p.purchase.id,
+      amount: parseAmount(p.text) ?? 0,
+    }));
+  }
+
+  /** Saves the refund's offset amounts; none removes the offset. */
+  protected saveOffset(offsets: OffsetAmountRequest[]): void {
     const details = this.details();
     if (details === null || this.saving()) return;
     this.saving.set(true);
     this.categoryError.set(null);
-    this.transactionsStore.setOffset(details.id, purchaseId).subscribe({
+    this.offsetError.set(null);
+    this.transactionsStore.setOffset(details.id, offsets).subscribe({
       next: (updated) => {
         this.edited.set(updated);
-        this.toast.show(purchaseId === null ? 'Kvittningen togs bort' : 'Kvittningen sparades');
+        this.toast.show(offsets.length === 0 ? 'Kvittningen togs bort' : 'Kvittningen sparades');
         this.offsetting.set(false);
         this.saving.set(false);
       },
       error: (error: unknown) => {
-        this.categoryError.set(
-          saveFailureMessage(error, 'Kvittningen kunde inte sparas. Försök igen.'),
-        );
+        const message = saveFailureMessage(error, 'Kvittningen kunde inte sparas. Försök igen.');
+        // In the sheet, which stays open with what the owner entered, else (Ta bort) on the page.
+        if (this.offsetting()) this.offsetError.set(message);
+        else this.categoryError.set(message);
         this.saving.set(false);
       },
     });

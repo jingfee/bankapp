@@ -39,7 +39,7 @@ const manual = {
   paidBy: 'owner',
   remittanceInformation: [],
   exchangeRate: null,
-  offsets: null,
+  offsets: [],
   refunds: [],
   netAmount: null,
   raw: '{}',

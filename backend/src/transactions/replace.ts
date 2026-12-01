@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ReplacementSuggestion } from '@bankapp/shared';
-import { and, eq, isNotNull, isNull, lt, not, or, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lt, not, or, sql, type SQL } from 'drizzle-orm';
 import { Categorising } from '../categories/guessing/categorising';
 import type { AppDatabase } from '../db/database';
 import { DATABASE } from '../db/database.module';
-import { replaceRejections, transactions } from '../db/schema';
+import { offsetAmounts, replaceRejections, transactions } from '../db/schema';
 import {
   AlreadyReplaced,
   NoSuchTransaction,
@@ -38,7 +38,6 @@ const isReplacingBank: SQL = and(
   isNotNull(transactions.accountId),
   lt(transactions.amount, 0),
   eq(transactions.currency, 'SEK'),
-  isNull(transactions.offsetsTransactionId),
 )!;
 
 /** Whether a bank transaction looks like the purchase a manual transaction records. */
@@ -153,11 +152,22 @@ export class Replace {
         .where(eq(transactions.id, bankId))
         .run();
       this.categorising.confirm(tx, bankId, manual.subcategoryId);
-      // A refund offset against the manual transaction follows the bank one instead.
-      tx.update(transactions)
-        .set({ offsetsTransactionId: bankId })
-        .where(eq(transactions.offsetsTransactionId, manualId))
-        .run();
+      // Offset amounts against the manual transaction move, unchanged, to the bank one (ADR 0019).
+      for (const part of tx
+        .select()
+        .from(offsetAmounts)
+        .where(eq(offsetAmounts.purchaseId, manualId))
+        .all()) {
+        tx.insert(offsetAmounts)
+          .values({ ...part, purchaseId: bankId })
+          // A refund offset against both is offset against the bank one by the two together.
+          .onConflictDoUpdate({
+            target: [offsetAmounts.refundId, offsetAmounts.purchaseId],
+            set: { amount: sql`${offsetAmounts.amount} + excluded.amount` },
+          })
+          .run();
+      }
+      tx.delete(offsetAmounts).where(eq(offsetAmounts.purchaseId, manualId)).run();
       this.categorising.followPurchases(tx);
     });
   }

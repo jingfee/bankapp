@@ -7,6 +7,7 @@ import {
   FollowsPurchase,
 } from '../src/domain-errors';
 import { Shares } from '../src/transactions/shares';
+import { storeOffset } from './support';
 import { moduleApp } from './transaction-modules';
 
 describe('the share settings module', () => {
@@ -66,7 +67,8 @@ describe('the share settings module', () => {
 
   it('gives an offset refund no share of its own', () => {
     const purchase = ctx.store(-100, 'Buy');
-    const refund = ctx.store(50, 'Refund', { offsetsTransactionId: purchase });
+    const refund = ctx.store(50, 'Refund');
+    storeOffset(ctx.db, refund, purchase);
     expect(() => shares.setTransactionShare(refund, 'half')).toThrow(FollowsPurchase);
     expect(() => shares.setTransactionShare(purchase, null)).not.toThrow();
   });

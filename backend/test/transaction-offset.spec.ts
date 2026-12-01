@@ -72,8 +72,11 @@ describe('kvitta a refund against its purchase', () => {
       .get().id;
   }
 
-  const link = (refund: number, purchaseId: number | null) =>
-    api(app).put(`/api/transactions/${refund}/offset`).send({ purchaseId });
+  /** Offsets the refund against each purchase at its offset amount; no parts removes the offset. */
+  const link = (refund: number, ...parts: [purchaseId: number, amount: number][]) =>
+    api(app)
+      .put(`/api/transactions/${refund}/offset`)
+      .send({ offsets: parts.map(([purchaseId, amount]) => ({ purchaseId, amount })) });
   const detail = async (id: number) =>
     (await api(app).get(`/api/transactions/${id}`).expect(200)).body as TransactionDetails;
   const spending = async (month: string, subcategory = 'Kläder & skor') => {
@@ -106,16 +109,22 @@ describe('kvitta a refund against its purchase', () => {
     });
     const refund = store(500, '2026-12-05', 'Zalando');
 
-    const body = (await link(refund, purchase).expect(200)).body as TransactionDetails;
+    const body = (await link(refund, [purchase, 500]).expect(200)).body as TransactionDetails;
 
     expect(body.category?.subcategory.name).toBe('Kläder & skor');
     expect(body.category?.confirmed).toBe(true);
-    expect(body.offsets).toEqual({
-      id: purchase,
-      description: 'Zalando',
-      amount: { amount: -500, currency: 'SEK' },
-      date: '2026-11-10',
-    });
+    expect(body.offsets).toEqual([
+      {
+        purchase: {
+          id: purchase,
+          description: 'Zalando',
+          amount: { amount: -500, currency: 'SEK' },
+          date: '2026-11-10',
+        },
+        amount: { amount: 500, currency: 'SEK' },
+        category: body.category,
+      },
+    ]);
 
     await api(app)
       .put(`/api/transactions/${purchase}/category`)
@@ -130,7 +139,7 @@ describe('kvitta a refund against its purchase', () => {
       confirmed: true,
     });
     const refund = store(500, '2026-12-05', 'Zalando');
-    await link(refund, purchase).expect(200);
+    await link(refund, [purchase, 500]).expect(200);
 
     await api(app)
       .put(`/api/transactions/${refund}/category`)
@@ -146,7 +155,7 @@ describe('kvitta a refund against its purchase', () => {
     const refund = store(500, '2026-12-05', 'Zalando');
     expect(await spending('2026-12')).toEqual({ total: 0, sub: undefined });
 
-    await link(refund, purchase).expect(200);
+    await link(refund, [purchase, 500]).expect(200);
 
     expect(await spending('2026-11')).toEqual({ total: 0, sub: 0 });
     expect(await spending('2026-12')).toEqual({ total: 0, sub: undefined });
@@ -159,14 +168,14 @@ describe('kvitta a refund against its purchase', () => {
     });
     const first = store(300, '2026-11-22', 'Swish Anna');
     const second = store(300, '2026-12-02', 'Swish Bo');
-    await link(first, purchase).expect(200);
-    await link(second, purchase).expect(200);
+    await link(first, [purchase, 300]).expect(200);
+    await link(second, [purchase, 300]).expect(200);
 
     expect(await spending('2026-11', 'Restaurang')).toEqual({ total: 300, sub: 300 });
     expect(await spending('2026-12', 'Restaurang')).toEqual({ total: 0, sub: undefined });
 
     const details = await detail(purchase);
-    expect(details.refunds.map((r) => r.id)).toEqual([second, first]);
+    expect(details.refunds.map((r) => r.refund.id)).toEqual([second, first]);
     expect(details.netAmount).toEqual({ amount: -300, currency: 'SEK' });
     expect((await detail(first)).netAmount).toBeNull();
   });
@@ -177,7 +186,7 @@ describe('kvitta a refund against its purchase', () => {
       confirmed: true,
     });
     const refund = store(200, '2026-12-05', 'Zalando');
-    await link(refund, purchase).expect(200);
+    await link(refund, [purchase, 200]).expect(200);
 
     const body = (
       await api(app)
@@ -194,11 +203,11 @@ describe('kvitta a refund against its purchase', () => {
       confirmed: true,
     });
     const refund = store(500, '2026-12-05', 'Zalando');
-    await link(refund, purchase).expect(200);
+    await link(refund, [purchase, 500]).expect(200);
 
-    const body = (await link(refund, null).expect(200)).body as TransactionDetails;
+    const body = (await link(refund).expect(200)).body as TransactionDetails;
 
-    expect(body.offsets).toBeNull();
+    expect(body.offsets).toEqual([]);
     expect(body.category?.subcategory.name).toBe('Kläder & skor');
     expect(body.category?.confirmed).toBe(true);
     expect(await spending('2026-11')).toEqual({ total: 500, sub: 500 });
@@ -211,7 +220,7 @@ describe('kvitta a refund against its purchase', () => {
     const refund = store(500, '2026-12-05', 'Zalando');
     expect(await review()).toEqual([refund, guessed]);
 
-    await link(refund, guessed).expect(200);
+    await link(refund, [guessed, 500]).expect(200);
 
     expect(await review()).toEqual([]);
   });
@@ -220,7 +229,7 @@ describe('kvitta a refund against its purchase', () => {
     const purchase = store(-500, '2026-11-10', 'Zalando');
     const refund = store(500, '2026-12-05', 'Zalando');
 
-    await link(refund, purchase).expect(200);
+    await link(refund, [purchase, 500]).expect(200);
 
     expect(await review()).toEqual([purchase]);
     await api(app)
@@ -235,27 +244,199 @@ describe('kvitta a refund against its purchase', () => {
     const other = store(-100, '2026-11-11', 'Kiosk');
     const refund = store(500, '2026-12-05', 'Zalando');
     const pending = store(50, '2026-12-05', 'Zalando', { status: 'pending' });
-    await link(refund, purchase).expect(200);
+    await link(refund, [purchase, 500]).expect(200);
 
-    await link(purchase, other).expect(400); // money out is not a refund
-    await link(pending, purchase).expect(400);
-    await link(refund, refund).expect(400); // a refund is not a purchase
-    await link(other, 9999).expect(400);
-    await link(9999, purchase).expect(404);
+    await link(purchase, [other, 500]).expect(400); // money out is not a refund
+    await link(pending, [purchase, 50]).expect(400);
+    await link(refund, [refund, 500]).expect(400); // a refund is not a purchase
+    await link(other, [9999, 100]).expect(400);
+    await link(9999, [purchase, 500]).expect(404);
+  });
+
+  describe('against several purchases', () => {
+    /** An employer paying back a hotel in full and 90% of a taxi in one sum. */
+    function expenses() {
+      const hotel = store(-1000, '2026-11-10', 'Scandic', {
+        subcategory: 'Hotell & boende',
+        confirmed: true,
+      });
+      const taxi = store(-500, '2026-11-12', 'Taxi Stockholm', {
+        subcategory: 'Taxi',
+        confirmed: true,
+      });
+      const refund = store(1450, '2026-12-05', 'Lön utlägg');
+      return { hotel, taxi, refund };
+    }
+
+    it('counts each offset amount under its purchase’s subcategory, leaving the rest as spending', async () => {
+      const { hotel, taxi, refund } = expenses();
+
+      await link(refund, [hotel, 1000], [taxi, 450]).expect(200);
+
+      expect(await spending('2026-11', 'Hotell & boende')).toEqual({ total: 50, sub: 0 });
+      expect((await spending('2026-11', 'Taxi')).sub).toBe(50);
+      expect(await spending('2026-12', 'Taxi')).toEqual({ total: 0, sub: undefined });
+    });
+
+    it('lists the refund in each purchase’s drill-down at that offset amount only', async () => {
+      const { hotel, taxi, refund } = expenses();
+      await link(refund, [hotel, 1000], [taxi, 450]).expect(200);
+
+      const body = (
+        await api(app)
+          .get('/api/overview/transactions')
+          .query({ month: '2026-11', subcategoryId: ids.get('Taxi') })
+          .expect(200)
+      ).body as { transactions: { id: number; amount: { amount: number } }[] };
+      expect(body.transactions.map((t) => [t.id, t.amount.amount])).toEqual([
+        [refund, 450],
+        [taxi, -500],
+      ]);
+    });
+
+    it('lists the refund once in a drill-down where two of its purchases share the subcategory', async () => {
+      const { hotel, taxi, refund } = expenses();
+      const ride = store(-200, '2026-11-14', 'Taxi Göteborg', {
+        subcategory: 'Taxi',
+        confirmed: true,
+      });
+      await link(refund, [hotel, 1000], [taxi, 300], [ride, 150]).expect(200);
+
+      const body = (
+        await api(app).get('/api/overview/transactions').query({ month: '2026-11' }).expect(200)
+      ).body as { transactions: { id: number; amount: { amount: number } }[] };
+      expect(body.transactions.map((t) => [t.id, t.amount.amount])).toEqual([
+        [refund, 1000],
+        [refund, 450],
+        [ride, -200],
+        [taxi, -500],
+        [hotel, -1000],
+      ]);
+    });
+
+    it('shows each purchase with its offset amount and subcategory, and Flera kategorier in lists', async () => {
+      const { hotel, taxi, refund } = expenses();
+
+      const body = (await link(refund, [hotel, 1000], [taxi, 450]).expect(200))
+        .body as TransactionDetails;
+
+      expect(body.category).toBeNull();
+      expect(
+        body.offsets.map((o) => [o.purchase.id, o.amount.amount, o.category?.subcategory.name]),
+      ).toEqual([
+        [hotel, 1000, 'Hotell & boende'],
+        [taxi, 450, 'Taxi'],
+      ]);
+      expect((await detail(taxi)).refunds.map((r) => [r.refund.id, r.amount.amount])).toEqual([
+        [refund, 450],
+      ]);
+      expect((await detail(taxi)).netAmount).toEqual({ amount: -50, currency: 'SEK' });
+      const listed = (
+        (await api(app).get('/api/transactions').expect(200)).body as {
+          transactions: { id: number; offsetCount: number; category: unknown }[];
+        }
+      ).transactions.find((t) => t.id === refund)!;
+      expect(listed).toMatchObject({ offsetCount: 2, category: null });
+      expect(await review()).toEqual([]);
+    });
+
+    it('is not listed as uncategorised, nor counted twice as such in the overview', async () => {
+      const hotel = store(-1000, '2026-11-10', 'Scandic');
+      const taxi = store(-500, '2026-11-12', 'Taxi Stockholm');
+      const refund = store(1450, '2026-11-20', 'Lön utlägg');
+      await link(refund, [hotel, 1000], [taxi, 450]).expect(200);
+
+      const listed = (
+        (await api(app).get('/api/transactions').query({ categories: 'none' }).expect(200))
+          .body as { transactions: { id: number }[] }
+      ).transactions.map((t) => t.id);
+      expect(listed.sort()).toEqual([hotel, taxi].sort());
+      const body = (await api(app).get('/api/overview').query({ month: '2026-11' }).expect(200))
+        .body as OverviewResponse;
+      expect(body.uncategorised).toBe(3);
+    });
+
+    it('refuses offset amounts that do not add up to the refund, or exceed what is left', async () => {
+      const { hotel, taxi, refund } = expenses();
+      await link(store(100, '2026-11-20', 'Swish'), [taxi, 100]).expect(200);
+
+      await link(refund, [hotel, 1000], [taxi, 449]).expect(400);
+      await link(refund, [hotel, 1000], [taxi, 451]).expect(400);
+      await link(refund, [hotel, 1050], [taxi, 400]).expect(400); // more than the hotel
+      await link(refund, [hotel, 950], [taxi, 500]).expect(400); // 100 of the taxi is offset already
+      await link(refund, [hotel, 1000], [hotel, 450]).expect(400);
+      await link(refund, [hotel, 1000], [taxi, 0]).expect(400);
+      expect((await detail(refund)).offsets).toEqual([]);
+      await link(refund, [hotel, 1000], [taxi, 450]).expect(400); // still 50 short
+      await link(
+        refund,
+        [hotel, 1000],
+        [taxi, 400],
+        [store(-50, '2026-11-01', 'Parkering'), 50],
+      ).expect(200);
+    });
+
+    it('edits an offset in place', async () => {
+      const { hotel, taxi, refund } = expenses();
+      await link(refund, [hotel, 1000], [taxi, 450]).expect(200);
+
+      await link(refund, [hotel, 950], [taxi, 500]).expect(200);
+
+      expect((await detail(refund)).offsets.map((o) => o.amount.amount)).toEqual([950, 500]);
+      expect((await spending('2026-11', 'Hotell & boende')).sub).toBe(50);
+    });
+
+    it('returns the refund to Att granska, guessed again, when the offset is removed', async () => {
+      const { hotel, taxi, refund } = expenses();
+      await link(refund, [hotel, 1000], [taxi, 450]).expect(200);
+
+      const body = (await link(refund).expect(200)).body as TransactionDetails;
+
+      expect(body.offsets).toEqual([]);
+      expect(body.category?.confirmed ?? false).toBe(false);
+      expect(await review()).toEqual([refund]);
+      expect(await spending('2026-11', 'Taxi')).toEqual({ total: 1500, sub: 500 });
+    });
+
+    it('becomes a single offset again with its purchase’s category', async () => {
+      const { hotel, taxi, refund } = expenses();
+      await link(refund, [hotel, 1000], [taxi, 450]).expect(200);
+      const single = store(-1450, '2026-11-15', 'Resa', { subcategory: 'Taxi', confirmed: true });
+
+      const body = (await link(refund, [single, 1450]).expect(200)).body as TransactionDetails;
+
+      expect(body.category).toMatchObject({ subcategory: { name: 'Taxi' }, confirmed: true });
+    });
   });
 
   describe('suggestions', () => {
-    it('finds the returned item’s purchase, best match first', async () => {
-      const refund = store(300, '2026-12-05', 'Zalando 4411');
-      const near = store(-310, '2026-11-30', 'ZALANDO');
-      const exact = store(-300, '2026-10-20', 'Zalando');
-      const similar = store(-300, '2026-12-01', 'Zalando Payments');
-      store(-300, '2026-12-01', 'Kiosken'); // other merchant
-      store(-200, '2026-12-01', 'Zalando'); // less than the refund
-      store(-300, '2026-07-01', 'Zalando'); // outside the window
+    it('lists purchases with something left from the 90 days before, a matching amount on top, then by date', async () => {
+      const refund = store(300, '2026-12-05', 'Utlägg');
+      const older = store(-900, '2026-10-20', 'Hotell');
+      const near = store(-305, '2026-11-01', 'Zalando'); // within max(2 kr, 2%) of 300
+      const closest = store(-120, '2026-12-01', 'Taxi');
+      const smaller = store(-50, '2026-11-30', 'Kiosken'); // less than the refund, still listed
+      const used = store(-200, '2026-12-02', 'Lunch');
+      await link(store(200, '2026-12-03', 'Swish'), [used, 200]); // nothing left of it
+      store(-300, '2026-08-01', 'Zalando'); // outside the window
       store(-300, '2026-12-06', 'Zalando'); // after the refund
 
-      expect(await candidates(refund)).toEqual([exact, near, similar]);
+      expect(await candidates(refund)).toEqual([near, closest, smaller, older]);
+    });
+
+    it('says what is left of each purchase, and lists the refund’s own purchases first', async () => {
+      const refund = store(300, '2026-12-05', 'Utlägg');
+      const half = store(-400, '2026-11-20', 'Hotell');
+      const other = store(-100, '2026-12-01', 'Taxi');
+      await link(store(150, '2026-11-25', 'Swish'), [half, 150]);
+      await link(refund, [half, 250], [other, 50]);
+
+      const body = (await api(app).get(`/api/transactions/${refund}/offset-candidates`).expect(200))
+        .body as OffsetCandidatesResponse;
+      expect(body.transactions.map((t) => [t.id, t.remaining])).toEqual([
+        [other, 100],
+        [half, 250],
+      ]);
     });
 
     it('does not suggest purchases that are refunds themselves or for money out', async () => {

@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { TransactionCategoryResponse } from '@bankapp/shared';
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, not, sql } from 'drizzle-orm';
 import { CLOCK, type Clock } from '../../clock';
 import type { AppDatabase } from '../../db/database';
 import { DATABASE } from '../../db/database.module';
 import { subcategories, transactions } from '../../db/schema';
 import { FollowsPurchase, NoSuchTransaction, UnknownSubcategory } from '../../domain-errors';
+import { isOffsetRefund } from '../../transactions/offset-amounts';
 import { categoryOf } from '../../transactions/query';
 import { normaliseDescription } from './normalise-description';
 
@@ -13,16 +14,17 @@ type Database = Pick<AppDatabase, 'select' | 'update' | 'run'>;
 
 /**
  * Makes every refund carry its purchase's subcategory (ADR 0006): confirmed once the purchase
- * has one, and left for review while the purchase has none.
+ * has one, and left for review while the purchase has none. A refund offset against several
+ * purchases has no subcategory of its own; each offset amount takes its purchase's (ADR 0019).
  */
 function refreshRefundCategories(db: Pick<AppDatabase, 'run'>): void {
+  const purchasesOf = sql`FROM offset_amounts o JOIN transactions p ON p.id = o.purchase_id WHERE o.refund_id = transactions.id`;
+  const subcategory = sql`(SELECT CASE WHEN count(*) = 1 THEN max(p.subcategory_id) END ${purchasesOf})`;
+  const confirmed = sql`(SELECT CASE WHEN count(*) = 1 THEN max(p.subcategory_id) IS NOT NULL ELSE 1 END ${purchasesOf})`;
   db.run(sql`
-    UPDATE transactions SET
-      subcategory_id = (SELECT p.subcategory_id FROM transactions p WHERE p.id = transactions.offsets_transaction_id),
-      category_confirmed = (SELECT p.subcategory_id IS NOT NULL FROM transactions p WHERE p.id = transactions.offsets_transaction_id)
-    WHERE offsets_transaction_id IS NOT NULL
-      AND (subcategory_id IS NOT (SELECT p.subcategory_id FROM transactions p WHERE p.id = transactions.offsets_transaction_id)
-        OR category_confirmed <> (SELECT p.subcategory_id IS NOT NULL FROM transactions p WHERE p.id = transactions.offsets_transaction_id))
+    UPDATE transactions SET subcategory_id = ${subcategory}, category_confirmed = ${confirmed}
+    WHERE id IN (SELECT refund_id FROM offset_amounts)
+      AND (subcategory_id IS NOT ${subcategory} OR category_confirmed <> ${confirmed})
   `);
 }
 
@@ -50,13 +52,13 @@ export class Categorising {
     }
     return this.db.transaction((tx) => {
       const current = tx
-        .select({ offsets: transactions.offsetsTransactionId })
+        .select({ offset: sql<boolean>`${isOffsetRefund(tx)}`.mapWith(Boolean) })
         .from(transactions)
         .where(eq(transactions.id, id))
         .get();
       if (current === undefined) throw new NoSuchTransaction();
-      // A kvittad refund follows its purchase; the owner changes the purchase instead.
-      if (current.offsets !== null) throw new FollowsPurchase();
+      // A kvittad refund follows its purchases; the owner changes the purchase instead.
+      if (current.offset) throw new FollowsPurchase();
       const before = this.categoryState(tx);
       this.confirm(tx, id, subcategoryId);
       const updatedSimilar = subcategoryId === null ? 0 : this.spread(tx, id, subcategoryId);
@@ -142,7 +144,7 @@ export class Categorising {
         and(
           eq(transactions.categoryConfirmed, false),
           ne(transactions.id, id),
-          isNull(transactions.offsetsTransactionId),
+          not(isOffsetRefund(tx)),
         ),
       )
       .all()

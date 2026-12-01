@@ -6,7 +6,7 @@ import type {
 } from '@bankapp/shared';
 import type { SubcategoryShare } from '@bankapp/shared';
 import { Inject, Injectable } from '@nestjs/common';
-import { asc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { asc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { AppDatabase } from '../db/database';
 import { DATABASE } from '../db/database.module';
 import { SHARE_OPTIONS } from '../db/share-options';
@@ -19,6 +19,7 @@ import {
   NoSuchTransaction,
 } from '../domain-errors';
 import { accounts, householdRatios, subcategories, transactions } from '../db/schema';
+import { isOffsetRefund, loadOffsetParts, type OffsetPart } from './offset-amounts';
 
 /** The owner's percentage of a transaction with each option; `household` is looked up by date. */
 const FIXED_PERCENT: Record<Exclude<ShareOption, 'household'>, number> = {
@@ -80,13 +81,12 @@ export function loadHouseholdRatio(db: Pick<AppDatabase, 'select'>): HouseholdRa
 type TransactionRow = typeof transactions.$inferSelect;
 
 /**
- * The effective share of each given transaction, by id. An offset refund takes its purchase's
- * share, worked out with the purchase's date (ADR 0007, 0011) and reported as `purchase`.
+ * Works out a transaction's own share, ignoring any purchase it is offset against: its own,
+ * else its account's, else its subcategory's, else Jag, with Hushåll by its date (ADR 0007, 0011).
  */
-export function effectiveShares(
+export function shareResolver(
   db: Pick<AppDatabase, 'select'>,
-  rows: TransactionRow[],
-): Map<number, EffectiveShare> {
+): (row: TransactionRow) => EffectiveShare {
   const ratio = loadHouseholdRatio(db);
   const accountShares = new Map(
     db
@@ -102,23 +102,7 @@ export function effectiveShares(
       .all()
       .map((s) => [s.id, s.share]),
   );
-  const purchaseIds = [
-    ...new Set(
-      rows.flatMap((row) => (row.offsetsTransactionId === null ? [] : [row.offsetsTransactionId])),
-    ),
-  ];
-  const purchases = new Map<number, TransactionRow>(
-    purchaseIds.length === 0
-      ? []
-      : db
-          .select()
-          .from(transactions)
-          .where(inArray(transactions.id, purchaseIds))
-          .all()
-          .map((row) => [row.id, row]),
-  );
-
-  const own = (row: TransactionRow): EffectiveShare =>
+  return (row) =>
     resolveShare(
       {
         transaction: row.share,
@@ -129,15 +113,38 @@ export function effectiveShares(
       row.date,
       ratio,
     );
+}
 
+/** A purchase's share as an offset amount of its refund takes it, reported as `purchase`. */
+export function purchaseShare(
+  own: (row: TransactionRow) => EffectiveShare,
+  purchase: TransactionRow,
+): EffectiveShare {
+  return { ...own(purchase), source: 'purchase' };
+}
+
+/**
+ * The effective share of each given transaction, by id. An offset refund takes its purchase's
+ * share, worked out with the purchase's date (ADR 0007, 0011) and reported as `purchase`. A
+ * refund offset against several purchases counts each offset amount with its own purchase's
+ * share (ADR 0019); the one shown for the refund as a whole is that of its largest offset amount.
+ */
+export function effectiveShares(
+  db: Pick<AppDatabase, 'select'>,
+  rows: TransactionRow[],
+): Map<number, EffectiveShare> {
+  const own = shareResolver(db);
+  const parts = loadOffsetParts(
+    db,
+    rows.map((row) => row.id),
+  );
   return new Map(
     rows.map((row) => {
-      const purchase =
-        row.offsetsTransactionId === null ? undefined : purchases.get(row.offsetsTransactionId);
-      return [
-        row.id,
-        purchase === undefined ? own(row) : { ...own(purchase), source: 'purchase' as const },
-      ];
+      const largest = (parts.get(row.id) ?? []).reduce<OffsetPart | undefined>(
+        (best, part) => (best === undefined || part.amount > best.amount ? part : best),
+        undefined,
+      );
+      return [row.id, largest === undefined ? own(row) : purchaseShare(own, largest.purchase)];
     }),
   );
 }
@@ -219,12 +226,15 @@ export class Shares {
   setTransactionShare(id: number, input: unknown): void {
     const share = parseShare(input, true);
     const current = this.db
-      .select({ offsets: transactions.offsetsTransactionId })
+      .select({
+        id: transactions.id,
+        offset: sql<boolean>`${isOffsetRefund(this.db)}`.mapWith(Boolean),
+      })
       .from(transactions)
       .where(eq(transactions.id, id))
       .get();
     if (current === undefined) throw new NoSuchTransaction();
-    if (current.offsets !== null) throw new FollowsPurchase();
+    if (current.offset) throw new FollowsPurchase();
     if (share !== null && !canChoose(this.db, share)) throw new NoHouseholdRatio();
     this.db.update(transactions).set({ share }).where(eq(transactions.id, id)).run();
   }

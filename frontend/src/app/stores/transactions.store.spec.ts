@@ -51,7 +51,13 @@ describe('TransactionsStore mutations', () => {
       (s) => s.setCategory(1, 2),
       { category: null, updatedSimilar: 0, others: [] },
     ],
-    ['setOffset', 'PUT', '/api/transactions/1/offset', (s) => s.setOffset(1, 2), {}],
+    [
+      'setOffset',
+      'PUT',
+      '/api/transactions/1/offset',
+      (s) => s.setOffset(1, [{ purchaseId: 2, amount: 10 }]),
+      {},
+    ],
     ['setShare', 'PUT', '/api/transactions/1/share', (s) => s.setShare(1, 'half'), {}],
   ];
 

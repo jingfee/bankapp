@@ -1,4 +1,5 @@
 import { Review, REVIEW_FROM } from '../src/transactions/review';
+import { storeOffset } from './support';
 import { moduleApp } from './transaction-modules';
 
 describe('the review module', () => {
@@ -24,11 +25,11 @@ describe('the review module', () => {
 
   it('leaves out refunds and offset purchases with a category, which follow each other', () => {
     const purchase = ctx.store(-100, 'Buy', { subcategoryId: ctx.subcategory });
-    ctx.store(50, 'Refund', {
-      offsetsTransactionId: purchase,
+    const refund = ctx.store(50, 'Refund', {
       subcategoryId: ctx.subcategory,
       categoryConfirmed: true,
     });
+    storeOffset(ctx.db, refund, purchase);
     expect(review.count()).toBe(0);
   });
 

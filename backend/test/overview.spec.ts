@@ -9,7 +9,7 @@ import { DATABASE } from '../src/db/database.module';
 import type { AppDatabase } from '../src/db/database';
 import { accounts, connections, transactions } from '../src/db/schema';
 import { createApp } from '../src/app';
-import { FakeEnableBankingClient, testConfig, api } from './support';
+import { FakeEnableBankingClient, testConfig, api, storeOffset } from './support';
 
 describe('overview of a month', () => {
   let app: INestApplication;
@@ -237,10 +237,7 @@ describe('overview of a month', () => {
     it('counts a kvittad refund on its purchase day', async () => {
       const purchase = store(-100, '2026-10-20', 'Livsmedel');
       const refund = store(30, '2026-11-05', 'Livsmedel');
-      db.update(transactions)
-        .set({ offsetsTransactionId: purchase })
-        .where(eq(transactions.id, refund))
-        .run();
+      storeOffset(db, refund, purchase);
       const { spendingByDay } = await overview('2026-11');
       expect(spendingByDay.current.at(-1)).toBe(0);
       expect(spendingByDay.previous[19]).toBe(70);
@@ -434,7 +431,7 @@ describe('overview of a month', () => {
       const refund = storeOn(2, 200, '2026-11-05', 'Livsmedel');
       await api(app)
         .put(`/api/transactions/${refund}/offset`)
-        .send({ purchaseId: purchase })
+        .send({ offsets: [{ purchaseId: purchase, amount: 200 }] })
         .expect(200);
       for (const which of ['mine', 'partner', 'full']) {
         expect((await view('2026-10', which)).totals.spending).toBe(0);
@@ -449,7 +446,7 @@ describe('overview of a month', () => {
       const refund = storeOn(1, 50, '2026-11-05', 'Livsmedel');
       await api(app)
         .put(`/api/transactions/${refund}/offset`)
-        .send({ purchaseId: purchase })
+        .send({ offsets: [{ purchaseId: purchase, amount: 50 }] })
         .expect(200);
       expect((await view('2026-10', 'mine')).totals.spending).toBe(75);
       expect((await view('2026-10', 'full')).totals.spending).toBe(150);

@@ -165,13 +165,6 @@ export const transactions = sqliteTable(
     categoryConfirmed: integer('category_confirmed', { mode: 'boolean' }).notNull().default(false),
     /** When the owner last chose or accepted the category; history reuses the most recent. */
     categoryConfirmedAt: integer('category_confirmed_at', { mode: 'timestamp_ms' }),
-    /**
-     * The purchase this money-in transaction is offset against (kvittad), or null. The refund
-     * takes the purchase's subcategory and counts in the purchase's month (ADR 0006).
-     */
-    offsetsTransactionId: integer('offsets_transaction_id').references(
-      (): AnySQLiteColumn => transactions.id,
-    ),
     /** The owner's own share for this transaction; null defers to the account and subcategory. */
     share: text('share', { enum: SHARE_OPTIONS }),
     /**
@@ -195,10 +188,31 @@ export const transactions = sqliteTable(
       .where(sql`${table.status} = 'booked'`),
     index('transactions_account_date').on(table.accountId, table.date, table.id),
     index('transactions_subcategory_id').on(table.subcategoryId),
-    index('transactions_offsets_transaction_id').on(table.offsetsTransactionId),
     uniqueIndex('transactions_replaces_transaction_id')
       .on(table.replacesTransactionId)
       .where(sql`${table.replacesTransactionId} IS NOT NULL`),
+  ],
+);
+
+/**
+ * An offset amount (kvittat belopp): the part of a refund offset against one purchase (ADR 0006,
+ * 0019). A refund's offset amounts add up to its full amount; each takes its purchase's
+ * subcategory, share and, in totals, month. `amount` is positive, like the refund.
+ */
+export const offsetAmounts = sqliteTable(
+  'offset_amounts',
+  {
+    refundId: integer('refund_id')
+      .notNull()
+      .references(() => transactions.id),
+    purchaseId: integer('purchase_id')
+      .notNull()
+      .references(() => transactions.id),
+    amount: real('amount').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.refundId, table.purchaseId] }),
+    index('offset_amounts_purchase_id').on(table.purchaseId),
   ],
 );
 
