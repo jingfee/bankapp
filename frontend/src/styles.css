@@ -1157,13 +1157,10 @@ router-outlet + * {
     color: #c4b5fd;
     font-weight: 700;
   }
+  /* A past month: neutral, as a period records what was shared, not that it was paid (ADR 0020) */
   .settlement-badge-past {
-    width: 24px;
-    height: 24px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-positive) 18%, transparent);
-    color: var(--color-positive);
-    font-size: 13px;
+    background: var(--color-surface-2);
+    color: var(--color-muted);
   }
   @media (min-width: 64rem) {
     .net-card {

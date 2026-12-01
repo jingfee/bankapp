@@ -382,7 +382,7 @@ function bars<T extends { id: number; name: string; total: number }>(
                       class="settlement-badge"
                       [class.settlement-badge-past]="s.past"
                       aria-hidden="true"
-                      >{{ s.past ? '✓' : '⇄' }}</span
+                      >⇄</span
                     >
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span class="eyebrow">Avräkning</span>
