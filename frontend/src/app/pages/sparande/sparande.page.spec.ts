@@ -108,56 +108,82 @@ describe('SparandePage', () => {
     const root = fixture.nativeElement as HTMLElement;
     const text = (selector: string) =>
       root.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
-    const select = async (value: string) => {
-      const element = root.querySelector<HTMLSelectElement>('[data-account-select]')!;
-      element.value = value;
-      element.dispatchEvent(new Event('change'));
-      await fixture.whenStable();
-    };
     const click = async (selector: string) => {
       root.querySelector<HTMLElement>(selector)!.click();
       await fixture.whenStable();
     };
-    return { fixture, root, text, select, click };
+    return { fixture, root, text, click };
   }
 
   it('is reachable at /sparande', () => {
     expect(routes[1]!.children!.find((r) => r.path === 'sparande')?.component).toBe(SparandePage);
   });
 
-  it('shows the totals', async () => {
-    const { text } = await render();
+  it('shows Saldo and Utveckling, and no Insatt', async () => {
+    const { root, text } = await render();
     expect(text('[data-total-balance]')).toContain('4 000');
-    expect(text('[data-total-deposits]')).toContain('2 800');
     expect(text('[data-total-growth]')).toContain('1 200');
-    expect(text('[data-total-growth-percent]')).toContain('42,9 %');
+    expect(text('[data-total-growth-note]')).toBe('42,9 % · Sparkonto och Avanza ISK');
+    expect(root.querySelector('[data-total-deposits]')).toBeNull();
+    expect(root.querySelector('[data-account-deposits]')).toBeNull();
+    expect(text('[data-totals]')).not.toContain('Insatt');
   });
 
-  it('marks approximate totals with ≈', async () => {
+  it('marks approximate growth with ≈', async () => {
     const { text } = await render({
       ...RESPONSE,
       totals: { ...RESPONSE.totals, approximate: true },
     });
-    expect(text('[data-total-deposits]')).toContain('≈');
     expect(text('[data-total-growth]')).toContain('≈');
   });
 
-  it('stacks every account and draws the net deposits line', async () => {
+  it('shows only the Saldo tile when no account has deposits', async () => {
+    const { root } = await render({
+      ...RESPONSE,
+      totals: { ...RESPONSE.totals, netDeposits: null, growth: null, growthPercent: null },
+    });
+    expect(root.querySelector('[data-total-balance]')).not.toBeNull();
+    expect(root.querySelector('[data-total-growth]')).toBeNull();
+    expect(root.querySelectorAll('[data-totals] .stat-tile')).toHaveLength(1);
+  });
+
+  it('stacks every account', async () => {
     const { root } = await render();
     expect(
       [...root.querySelectorAll('[data-area]')].map((a) => a.getAttribute('data-area')),
     ).toEqual(['connected-1', 'manual-1']);
+  });
+
+  it('opens with every chip on and draws the deposits line only for one account with deposits', async () => {
+    const { root, click } = await render();
+    expect(root.querySelector('[data-chip-all]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('[data-line="deposits"]')).toBeNull();
+    await click('[data-chip="connected-1"]');
     expect(root.querySelector('[data-line="deposits"]')).not.toBeNull();
   });
 
-  it('shows only the selected account', async () => {
-    const { root, select } = await render();
-    await select('manual-1');
-    expect(
-      [...root.querySelectorAll('[data-area]')].map((a) => a.getAttribute('data-area')),
-    ).toEqual(['manual-1']);
-    await select('all');
-    expect(root.querySelectorAll('[data-area]')).toHaveLength(2);
+  it('redraws the stack as chips are toggled and Alla turns them all on', async () => {
+    const { root, click } = await render();
+    const areas = () =>
+      [...root.querySelectorAll('[data-area]')].map((a) => a.getAttribute('data-area'));
+    await click('[data-chip="connected-1"]');
+    expect(areas()).toEqual(['manual-1']);
+    expect(root.querySelector('[data-chip-all]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(root.querySelector('[data-chip="connected-1"]')?.getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    await click('[data-chip-all]');
+    expect(areas()).toEqual(['connected-1', 'manual-1']);
+    expect(root.querySelector('[data-chip-all]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps the last chip on', async () => {
+    const { root, click } = await render();
+    await click('[data-chip="connected-1"]');
+    await click('[data-chip="manual-2"]');
+    await click('[data-chip="manual-1"]');
+    expect(root.querySelector('[data-chip="manual-1"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelectorAll('[data-area]')).toHaveLength(1);
   });
 
   it('shows a month with its accounts, net deposits and growth on hover', async () => {

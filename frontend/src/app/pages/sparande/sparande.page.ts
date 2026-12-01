@@ -42,7 +42,6 @@ const MONTH_LONG = new Intl.DateTimeFormat(APP_LOCALE, { month: 'long', year: 'n
 const MONTH_NAME = new Intl.DateTimeFormat(APP_LOCALE, { month: 'long' });
 
 type Range = 'year' | 'all';
-const ALL = 'all';
 
 const monthDate = (month: string) => {
   const [year, number] = month.split('-').map(Number) as [number, number];
@@ -113,31 +112,17 @@ interface Chart {
               d.totals.balance | money
             }}</span>
           </div>
-          <div class="stat-tile">
-            <span class="eyebrow">Insatt</span>
-            <span data-total-deposits class="amount text-[17px] break-words sm:text-[21px]">
-              @if (d.totals.netDeposits !== null) {
-                {{ approx(d.totals.approximate) }}{{ d.totals.netDeposits | money }}
-              } @else {
-                –
-              }
-            </span>
-          </div>
-          <div class="stat-tile">
-            <span class="eyebrow">Utveckling</span>
-            <span data-total-growth class="amount text-[17px] break-words sm:text-[21px]">
-              @if (d.totals.growth !== null) {
+          @if (d.totals.growth !== null) {
+            <div class="stat-tile">
+              <span class="eyebrow">Utveckling</span>
+              <span data-total-growth class="amount text-[17px] break-words sm:text-[21px]">
                 {{ approx(d.totals.approximate) }}{{ d.totals.growth | money }}
-              } @else {
-                –
-              }
-            </span>
-            @if (d.totals.growth !== null && d.totals.growthPercent !== null) {
-              <span data-total-growth-percent class="text-xs leading-snug text-muted"
-                >{{ approx(d.totals.approximate) }}{{ percent(d.totals.growthPercent) }}</span
-              >
-            }
-          </div>
+              </span>
+              <span data-total-growth-note class="text-xs leading-snug text-muted">{{
+                growthNote()
+              }}</span>
+            </div>
+          }
         </section>
 
         @if (d.months.length > 0) {
@@ -152,20 +137,40 @@ interface Chart {
             (hovered)="hovered.set($event)"
           >
             <ng-container chart-controls>
-              <select
-                data-account-select
-                class="input w-auto max-w-full min-w-0"
-                aria-label="Konto"
-                [value]="selected()"
-                (change)="select($event)"
+              <div
+                data-account-chips
+                class="flex w-full flex-wrap gap-1.5"
+                role="group"
+                aria-label="Konton i diagrammet"
               >
-                <option value="all">Alla konton</option>
+                <button
+                  type="button"
+                  class="chip h-auto min-h-8 py-1 text-[13px]"
+                  data-chip-all
+                  [attr.aria-pressed]="allChosen()"
+                  (click)="chooseAll()"
+                >
+                  Alla
+                </button>
                 @for (account of d.accounts; track account.key) {
-                  <option [value]="account.key" [selected]="selected() === account.key">
-                    {{ label(account) }}
-                  </option>
+                  <button
+                    type="button"
+                    class="chip h-auto min-h-8 max-w-full rounded-2xl py-1 text-left text-[13px] leading-tight"
+                    [attr.data-chip]="account.key"
+                    [attr.aria-pressed]="chosenKeys().has(account.key)"
+                    (click)="toggle(account.key)"
+                  >
+                    <i
+                      class="size-2.5 shrink-0 rounded-full border-2"
+                      [style.border-color]="colourOf(account.key)"
+                      [style.background-color]="
+                        chosenKeys().has(account.key) ? colourOf(account.key) : 'transparent'
+                      "
+                    ></i>
+                    <span class="min-w-0 break-words">{{ label(account) }}</span>
+                  </button>
                 }
-              </select>
+              </div>
               <div class="segmented" role="group" aria-label="Period">
                 <button
                   type="button"
@@ -266,19 +271,13 @@ interface Chart {
     </app-page>
 
     <ng-template #row let-account>
-      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div class="flex items-baseline justify-between gap-x-3">
         <span class="min-w-0 font-medium break-words" data-account-name>{{ label(account) }}</span>
-        <span class="amount text-lg" data-account-balance>{{ account.balance ?? 0 | money }}</span>
+        <span class="amount shrink-0 text-lg whitespace-nowrap" data-account-balance>{{
+          account.balance ?? 0 | money
+        }}</span>
       </div>
       <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
-        @if (account.netDeposits !== null) {
-          <div data-account-deposits>
-            <dt class="eyebrow">Insatt</dt>
-            <dd class="amount">
-              {{ approx(account.approximate) }}{{ account.netDeposits | money }}
-            </dd>
-          </div>
-        }
         @if (account.growth !== null) {
           <div data-account-growth>
             <dt class="eyebrow">Utveckling</dt>
@@ -311,7 +310,8 @@ export class SparandePage {
 
   protected readonly data = computed<SavingsResponse | null>(() => this.read.value() ?? null);
   protected readonly failed = this.read.failed;
-  protected readonly selected = signal<string>(ALL);
+  /** The accounts on the chart; null means all of them. Not stored: the page opens with all. */
+  private readonly chosen = signal<ReadonlySet<string> | null>(null);
   protected readonly range = signal<Range>('year');
   protected readonly hovered = signal<number | null>(null);
 
@@ -322,10 +322,51 @@ export class SparandePage {
     (this.data()?.accounts ?? []).filter((account) => account.closedOn !== null),
   );
 
-  protected select(event: Event): void {
-    this.selected.set((event.target as HTMLSelectElement).value);
+  protected readonly chosenKeys = computed<ReadonlySet<string>>(
+    () => this.chosen() ?? new Set((this.data()?.accounts ?? []).map((a) => a.key)),
+  );
+  protected readonly allChosen = computed(
+    () => this.chosenKeys().size === (this.data()?.accounts.length ?? 0),
+  );
+
+  /** Turns an account on or off; the last one on stays on. */
+  protected toggle(key: string): void {
+    const next = new Set(this.chosenKeys());
+    if (next.has(key)) {
+      if (next.size === 1) return;
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+    this.chosen.set(next);
     this.hovered.set(null);
   }
+
+  protected chooseAll(): void {
+    this.chosen.set(null);
+    this.hovered.set(null);
+  }
+
+  protected colourOf(key: string): string {
+    const i = (this.data()?.accounts ?? []).findIndex((account) => account.key === key);
+    return SERIES_COLOURS[Math.max(i, 0) % SERIES_COLOURS.length]!;
+  }
+
+  /** The growth tile's muted line: the percentage and which accounts it covers. */
+  protected readonly growthNote = computed(() => {
+    const totals = this.data()?.totals;
+    if (!totals) return '';
+    const names = (this.data()?.accounts ?? [])
+      .filter((account) => account.closedOn === null && account.netDeposits !== null)
+      .map((account) => account.name);
+    const covers =
+      names.length > 1 ? `${names.slice(0, -1).join(', ')} och ${names.at(-1)}` : (names[0] ?? '');
+    const share =
+      totals.growthPercent === null
+        ? ''
+        : `${this.approx(totals.approximate)}${this.percent(totals.growthPercent)}`;
+    return [share, covers].filter(Boolean).join(' · ');
+  });
 
   /** The account's name with its bank or broker after it, when it has one. */
   protected label(account: { name: string; institution: string | null }): string {
@@ -357,29 +398,46 @@ export class SparandePage {
       account,
       colour: SERIES_COLOURS[i % SERIES_COLOURS.length]!,
     }));
-    const selected = this.selected();
-    const wanted = selected === ALL ? coloured : coloured.filter((c) => c.account.key === selected);
+    const chosen = this.chosenKeys();
+    const wanted = coloured.filter((c) => chosen.has(c.account.key));
     const present = new Set(
       this.shownMonths().flatMap((month) => month.accounts.map((account) => account.key)),
     );
     return wanted.filter((entry) => present.has(entry.account.key));
   });
 
-  /** What each shown month holds: per drawn account its balance, and the net deposits line. */
+  /**
+   * What each shown month holds: per drawn account its balance, and the net deposits and growth of
+   * the chosen accounts that have them.
+   */
   private readonly figures = computed(() => {
     const keys = this.series().map((entry) => entry.account.key);
-    const selected = this.selected();
-    return this.shownMonths().map((month) => {
+    const everyone = this.allChosen();
+    const chosen = this.chosenKeys();
+    const months = this.shownMonths();
+    // The deposits line needs exactly one chosen account with deposits.
+    const withDeposits = new Set(
+      months.flatMap((month) =>
+        month.accounts.filter((a) => chosen.has(a.key) && a.netDeposits !== null).map((a) => a.key),
+      ),
+    );
+    const lineKey = withDeposits.size === 1 ? [...withDeposits][0]! : null;
+    const sum = (values: (number | null)[]) => {
+      const known = values.filter((v): v is number => v !== null);
+      return known.length === 0 ? null : known.reduce((a, b) => a + b, 0);
+    };
+    return months.map((month) => {
       const byKey = new Map(month.accounts.map((account) => [account.key, account]));
       const balances = keys.map((key) => byKey.get(key)?.balance ?? 0);
       const total = balances.reduce((sum, value) => sum + value, 0);
-      const single = selected === ALL ? null : byKey.get(selected);
+      const picked = month.accounts.filter((a) => chosen.has(a.key));
       return {
         month: month.month,
         balances,
         total,
-        netDeposits: selected === ALL ? month.netDeposits : (single?.netDeposits ?? null),
-        growth: selected === ALL ? month.growth : (single?.growth ?? null),
+        line: lineKey === null ? null : (byKey.get(lineKey)?.netDeposits ?? null),
+        netDeposits: everyone ? month.netDeposits : sum(picked.map((a) => a.netDeposits)),
+        growth: everyone ? month.growth : sum(picked.map((a) => a.growth)),
       };
     });
   });
@@ -390,7 +448,7 @@ export class SparandePage {
     if (series.length === 0 || figures.length === 0) return null;
 
     const tops = figures.map((f) => f.total);
-    const deposits = figures.map((f) => f.netDeposits);
+    const deposits = figures.map((f) => f.line);
     const top = Math.max(...tops, ...deposits.map((d) => d ?? 0), 1);
     const bottom = Math.min(0, ...deposits.map((d) => d ?? 0), ...tops);
     const span = top - bottom;
@@ -455,7 +513,7 @@ export class SparandePage {
       pct: count > 1 ? (i / (count - 1)) * 100 : 0,
       title: MONTH_LONG.format(monthDate(f.month)),
       rows: [
-        ...(this.selected() === ALL
+        ...(series.length > 1
           ? series.map((entry, k) => ({
               label: this.label(entry.account),
               colour: entry.colour,
