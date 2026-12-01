@@ -113,9 +113,10 @@ interface NetCard {
 }
 
 interface SettlementRow {
-  closed: boolean;
+  /** A past month: what it paid. Otherwise the current month: the live balance. */
+  past: boolean;
   amount: string;
-  /** The open period's balance, said as who transfers to whom. */
+  /** The current month's balance, said as who transfers to whom. */
   balance?: number;
   lines: string[];
   link: { path: string; params: Record<string, string> };
@@ -374,14 +375,14 @@ function bars<T extends { id: number; name: string; total: number }>(
                     [routerLink]="s.link.path"
                     [queryParams]="s.link.params"
                     class="settlement-row"
-                    [class.settlement-row-open]="!s.closed"
+                    [class.settlement-row-open]="!s.past"
                   >
                     <span
                       data-settlement-badge
                       class="settlement-badge"
-                      [class.settlement-badge-closed]="s.closed"
+                      [class.settlement-badge-past]="s.past"
                       aria-hidden="true"
-                      >{{ s.closed ? '✓' : '⇄' }}</span
+                      >{{ s.past ? '✓' : '⇄' }}</span
                     >
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span class="eyebrow">Avräkning</span>
@@ -395,7 +396,7 @@ function bars<T extends { id: number; name: string; total: number }>(
                         <span
                           data-change
                           class="text-sm leading-snug break-words"
-                          [class.text-muted]="$index > 0 || s.closed"
+                          [class.text-muted]="$index > 0 || s.past"
                           >{{ line }}</span
                         >
                       }
@@ -959,40 +960,34 @@ export class OverviewPage {
     };
   }
 
-  /** Avräkning, when the month shown has a settlement period (ADR 0014). */
+  /** Avräkning, when the month shown has a settlement period (ADR 0020). */
   protected readonly settlementRow = computed<SettlementRow | null>(() => {
     const o = this.overview();
     return o === null ? null : this.settlementFor(o.month);
   });
 
-  /** What a closed period paid, or the live balance of the open one. */
+  /** What a past month paid, or the live balance of the current one. */
   private settlementFor(month: string): SettlementRow | null {
     const settlement = this.settlement();
     if (settlement === undefined) return null;
-    const open = settlement.periods.find((p) => p.closedThrough === null);
+    const period = settlement.periods.find((p) => p.month === month);
+    if (period === undefined) return null;
+    const link = { path: '/delat', params: { manad: month } };
 
-    const closed = settlement.periods.find((p) => p.month === month && p.closedThrough !== null);
-    if (closed?.closedThrough) {
-      const lines = [`Avslutad ${shortDate(closed.closedThrough)}`];
-      if (closed.carriedOut !== 0) lines.push(`${KR.format(Math.abs(closed.carriedOut))} kr kvar`);
-      return {
-        closed: true,
-        amount: money.transform(closed.paid),
-        lines,
-        link: { path: '/delat', params: { manad: month } },
-      };
+    if (!period.current) {
+      const lines = ['Betalt'];
+      if (period.carriedOut !== 0) lines.push(`${KR.format(Math.abs(period.carriedOut))} kr kvar`);
+      return { past: true, amount: money.transform(period.paid), lines, link };
     }
 
     const balance = settlement.balance;
-    if (open === undefined || balance === null) return null;
-    const earlierOpen = month === this.currentMonth && open.month < month;
-    if (open.month !== month && !earlierOpen) return null;
+    if (balance === null) return null;
     return {
-      closed: false,
+      past: false,
       amount: money.transform(Math.abs(balance)),
       balance,
       lines: [],
-      link: { path: '/delat', params: { manad: open.month } },
+      link,
     };
   }
 

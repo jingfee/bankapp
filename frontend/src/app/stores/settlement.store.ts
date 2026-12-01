@@ -1,11 +1,6 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Injectable, type Signal, computed, forwardRef, inject, signal } from '@angular/core';
-import type {
-  CloseMonthRequest,
-  SetBalanceSettingRequest,
-  SetOpenMonthRequest,
-  SettlementResponse,
-} from '@bankapp/shared';
+import type { SetBalanceSettingRequest, SettlementResponse } from '@bankapp/shared';
 import { type Observable, tap } from 'rxjs';
 import { Invalidation } from './invalidation';
 import { keptFetchedAt, keptValue } from './kept';
@@ -30,14 +25,8 @@ export abstract class SettlementStore {
 
   /** States the balance as of a day (today when left out). */
   abstract setBalance(request: SetBalanceSettingRequest): Observable<SettlementResponse>;
-  /** Closes the open period and opens the next month. */
-  abstract close(request: CloseMonthRequest): Observable<SettlementResponse>;
-  /** Undoes the latest close. */
-  abstract undoClose(): Observable<SettlementResponse>;
-  /** Saves a closed month's Excel report again, with the current figures. */
+  /** Saves a past month's Excel report again, with the current figures. */
   abstract saveReport(month: string): Observable<SettlementResponse>;
-  /** Renames the open period's month. */
-  abstract setOpenMonth(request: SetOpenMonthRequest): Observable<SettlementResponse>;
 }
 
 @Injectable()
@@ -80,21 +69,9 @@ export class HttpSettlementStore extends SettlementStore {
     );
   }
 
-  close(request: CloseMonthRequest): Observable<SettlementResponse> {
-    return this.changed(this.http.post<SettlementResponse>('/api/settlement/close', request));
-  }
-
-  undoClose(): Observable<SettlementResponse> {
-    return this.changed(this.http.post<SettlementResponse>('/api/settlement/undo-close', {}));
-  }
-
   saveReport(month: string): Observable<SettlementResponse> {
     return this.changed(
       this.http.post<SettlementResponse>(`/api/settlement/periods/${month}/report`, {}),
     );
-  }
-
-  setOpenMonth(request: SetOpenMonthRequest): Observable<SettlementResponse> {
-    return this.changed(this.http.put<SettlementResponse>('/api/settlement/month', request));
   }
 }

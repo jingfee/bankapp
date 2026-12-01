@@ -7,5 +7,6 @@ import { SettlementService } from './settlement.service';
   imports: [ReportsModule],
   controllers: [SettlementController],
   providers: [SettlementService],
+  exports: [SettlementService],
 })
 export class SettlementModule {}

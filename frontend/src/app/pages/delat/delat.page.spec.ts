@@ -90,8 +90,7 @@ describe('DelatPage', () => {
 
   const period = (overrides: Partial<SettlementPeriod> = {}): SettlementPeriod => ({
     month: '2026-11',
-    closedThrough: null,
-    startsOn: null,
+    current: true,
     reportSaved: null,
     carriedIn: 0,
     balanceSettings: [],
@@ -99,9 +98,12 @@ describe('DelatPage', () => {
     payments: [],
     paid: 0,
     carriedOut: 0,
-    overdue: false,
     ...overrides,
   });
+
+  /** A past month, its report saved. */
+  const past = (month: string, overrides: Partial<SettlementPeriod> = {}) =>
+    period({ month, current: false, reportSaved: true, ...overrides });
 
   const settlementOf = (overrides: Partial<SettlementResponse> = {}): SettlementResponse => ({
     balance: null,
@@ -142,12 +144,6 @@ describe('DelatPage', () => {
     store.calls.filter((call) => call.method === method).map((call) => call.args);
 
   const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim();
-  /** Picks a month in a month field. */
-  const pick = (page: HTMLElement, selector: string, month: string) => {
-    const input = page.querySelector<HTMLInputElement>(`${selector} input`)!;
-    input.value = month;
-    input.dispatchEvent(new Event('change'));
-  };
   /** Opens the ⋯ menu inside `scope`. */
   const openMenu = async (fixture: { whenStable(): Promise<unknown> }, scope: Element) => {
     scope.querySelector<HTMLButtonElement>('[data-menu-trigger]')!.click();
@@ -324,21 +320,19 @@ describe('DelatPage', () => {
             },
           ],
         }),
-        period({
-          month: '2026-10',
-          closedThrough: '2026-11-02',
+        past('2026-10', {
           carriedIn: 50,
           paid: 200,
-          payments: [{ transactionId: 5, date: '2026-11-02', description: 'Swish', amount: 200 }],
+          payments: [{ transactionId: 5, date: '2026-10-28', description: 'Swish', amount: 200 }],
           carriedOut: 50,
         }),
       ],
     });
 
-    it('shows the open period with ingående, one row per transaction and utgående', async () => {
+    it('shows the current month first, with ingående, one row per transaction and the live balance', async () => {
       const { page } = await render({ settlement });
 
-      const open = page.querySelector('[data-open-period]')!;
+      const open = page.querySelector('[data-current-period]')!;
       expect(text(open.querySelector('h2'))).toBe('November 2026 · pågående');
       expect(text(open.querySelector('[data-carried-in]'))).toBe('50,00 kr');
       expect([...open.querySelectorAll('[data-item]')].map((i) => text(i))).toEqual([
@@ -350,10 +344,13 @@ describe('DelatPage', () => {
       const parts = open.querySelectorAll('[data-partner-part]');
       expect(parts[0]?.classList.contains('text-danger')).toBe(false);
       expect(parts[1]?.classList.contains('text-danger')).toBe(true);
-      expect(text(open.querySelector('[data-carried-out]'))).toBe('80,00 kr');
+      expect(open.querySelector('[data-carried-out]')).toBeNull();
+      expect(text(open.querySelector('[data-live-balance]'))).toContain('Saldo nu');
+      expect(text(open.querySelector('[data-live-balance] .amount'))).toBe('80,00 kr');
+      expect(open.querySelector('[data-menu-trigger]')).toBeNull();
     });
 
-    it('lists the transactions of a closed period on request', async () => {
+    it('lists the transactions of a past month on request', async () => {
       const item = {
         transactionId: 9,
         date: '2026-10-05',
@@ -373,17 +370,12 @@ describe('DelatPage', () => {
       const { fixture, page } = await render({
         settlement: settlementOf({
           balance: 0,
-          periods: [
-            period(),
-            period({ month: '2026-10', closedThrough: '2026-10-31', items: [item] }),
-          ],
+          periods: [period(), past('2026-10', { items: [item] })],
         }),
       });
-      page
-        .querySelector<HTMLButtonElement>('[data-toggle-closed] [data-disclosure-toggle]')!
-        .click();
+      page.querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!.click();
       await fixture.whenStable();
-      const closed = page.querySelector('[data-closed-period]')!;
+      const closed = page.querySelector('[data-past-period]')!;
       expect(closed.querySelector('[data-item]')).toBeNull();
 
       closed
@@ -400,17 +392,15 @@ describe('DelatPage', () => {
       expect(closed.querySelector('[data-item]')).toBeNull();
     });
 
-    it('expands the closed periods on request', async () => {
+    it('expands the past months on request', async () => {
       const { fixture, page } = await render({ settlement });
-      expect(page.querySelector('[data-closed-period]')).toBeNull();
+      expect(page.querySelector('[data-past-period]')).toBeNull();
 
-      page
-        .querySelector<HTMLButtonElement>('[data-toggle-closed] [data-disclosure-toggle]')!
-        .click();
+      page.querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!.click();
       await fixture.whenStable();
 
-      const closed = page.querySelector('[data-closed-period]')!;
-      expect(text(closed.querySelector('h2'))).toBe('Oktober 2026 · avslutad, t.o.m. 2 nov');
+      const closed = page.querySelector('[data-past-period]')!;
+      expect(text(closed.querySelector('h2'))).toBe('Oktober 2026');
       expect(text(closed.querySelector('[data-carried-in]'))).toBe('50,00 kr');
       expect(text(closed.querySelector('[data-payment]'))).toBe('200,00 kr');
       expect(text(closed.querySelector('[data-carried-out]'))).toBe('50,00 kr');
@@ -432,220 +422,68 @@ describe('DelatPage', () => {
     expect(document.querySelector<HTMLInputElement>('[data-amount]')!.value).toBe('');
   });
 
-  describe('closing a month', () => {
-    const settlement = settlementOf({
-      balance: 80,
-      periods: [
-        period({
-          month: '2026-10',
-          carriedOut: 80,
-          payments: [
-            { transactionId: 5, date: '2026-10-14', description: 'Swish', amount: 100 },
-            { transactionId: 6, date: '2026-10-28', description: 'Swish', amount: 100 },
-          ],
+  it('has no way to close a month or undo one, and no warning that one is not closed', async () => {
+    const { fixture, page } = await render({
+      settlement: settlementOf({
+        balance: 0,
+        periods: [period(), past('2026-10'), past('2026-09')],
+      }),
+    });
+    page.querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!.click();
+    await fixture.whenStable();
+    expect(text(page)).not.toContain('Avsluta');
+    expect(text(page)).not.toContain('Ångra');
+    expect(text(page)).not.toContain('inte avslutad');
+    expect(page.querySelectorAll('[data-save-report]')).toHaveLength(2);
+  });
+
+  describe('the report of a past month', () => {
+    const opened = async (reportSaved: boolean) => {
+      const rendered = await render({
+        settlement: settlementOf({
+          periods: [period({ month: '2026-11' }), past('2026-10', { reportSaved })],
         }),
-      ],
-    });
-
-    it('puts the close in the balance card', async () => {
-      const { page } = await render({ settlement });
-      expect(page.querySelector('[data-balance-card] [data-close-month]')).not.toBeNull();
-    });
-
-    it('offers the day of the latest settlement and the next month by default', async () => {
-      const { fixture, page } = await render({ settlement });
-      expect(text(page.querySelector('[data-close-month]'))).toBe('Avsluta oktober');
-      expect(text(page.querySelectorAll('[data-payment]')[1])).toContain('28 okt');
-
-      page.querySelector<HTMLButtonElement>('[data-close-month]')!.click();
-      await fixture.whenStable();
-
-      expect(text(document.querySelector('[data-closing-date] [data-date-text]'))).toBe(
-        '2026-10-28',
-      );
-      expect(text(document.querySelector('[data-next-month] [data-month-text]'))).toBe('2026-11');
-    });
-
-    it('defaults the closing date to today without a settlement', async () => {
-      const { fixture, page } = await render({
-        settlement: settlementOf({ balance: 0, periods: [period({ month: '2026-10' })] }),
       });
-      page.querySelector<HTMLButtonElement>('[data-close-month]')!.click();
-      await fixture.whenStable();
-      expect(text(document.querySelector('[data-closing-date] [data-date-text]'))).toBe(today);
+      rendered.page
+        .querySelector<HTMLButtonElement>('[data-toggle-past] [data-disclosure-toggle]')!
+        .click();
+      await rendered.fixture.whenStable();
+      return rendered;
+    };
+
+    it('shows no notice when it is saved, and a button to save it again', async () => {
+      const { page } = await opened(true);
+      expect(page.querySelector('[data-report-missing]')).toBeNull();
+      // A plain button, not a ⋯ menu: a menu inside the animated card opens out of view.
+      expect(page.querySelector('[data-past-period] [data-menu-trigger]')).toBeNull();
+      expect(text(page.querySelector('[data-save-report]'))).toBe('Spara rapport igen');
     });
 
-    it('sends the close and shows the new periods', async () => {
-      const { fixture, page } = await render({ settlement });
-      page.querySelector<HTMLButtonElement>('[data-close-month]')!.click();
-      await fixture.whenStable();
-      pick(document.body, '[data-next-month]', '2026-12');
-      await fixture.whenStable();
-      document.querySelector<HTMLButtonElement>('[data-confirm-close]')!.click();
+    it('says calmly that none is saved yet, not that saving failed, and saves it', async () => {
+      const { fixture, page } = await opened(false);
+      const missing = page.querySelector('[data-report-missing]');
+      expect(text(missing)).toBe('Ingen rapport sparad');
+      expect(missing?.closest('app-callout')).toBeNull();
+      expect(text(page)).not.toContain('kunde inte sparas');
 
-      expect(callsTo(settlementStore, 'close')).toEqual([
-        [{ closedThrough: '2026-10-28', nextMonth: '2026-12' }],
-      ]);
+      expect(text(page.querySelector('[data-save-report]'))).toBe('Spara rapport');
+      page.querySelector<HTMLButtonElement>('[data-save-report]')!.click();
+      expect(callsTo(settlementStore, 'saveReport')).toEqual([['2026-10']]);
       settlementStore.settlement.set(
         settlementOf({
-          balance: 80,
-          periods: [
-            period({ month: '2026-12', carriedIn: 80 }),
-            period({ month: '2026-10', closedThrough: '2026-10-28' }),
-          ],
+          periods: [period({ month: '2026-11' }), past('2026-10')],
         }),
       );
       await fixture.whenStable();
-
-      expect(text(page.querySelector('[data-open-period] h2'))).toBe('December 2026 · pågående');
-      expect(document.querySelector('[data-close-form]')).toBeNull();
+      expect(page.querySelector('[data-report-missing]')).toBeNull();
     });
 
-    it('does not accept a next month that is not later', async () => {
-      const { fixture, page } = await render({ settlement });
-      page.querySelector<HTMLButtonElement>('[data-close-month]')!.click();
+    it('says so when saving fails', async () => {
+      const { fixture, page } = await opened(false);
+      settlementStore.failures['saveReport'] = new Error('disk full');
+      page.querySelector<HTMLButtonElement>('[data-save-report]')!.click();
       await fixture.whenStable();
-      pick(document.body, '[data-next-month]', '2026-10');
-      await fixture.whenStable();
-      expect(document.querySelector<HTMLButtonElement>('[data-confirm-close]')!.disabled).toBe(
-        true,
-      );
-    });
-
-    it('edits the month of the open period', async () => {
-      const { fixture, page } = await render({ settlement });
-      await openMenu(fixture, page.querySelector('[data-open-period]')!);
-      page.querySelector<HTMLButtonElement>('[data-edit-month]')!.click();
-      await fixture.whenStable();
-      pick(document.body, '[data-month-input]', '2026-09');
-      await fixture.whenStable();
-      document.querySelector<HTMLButtonElement>('[data-save-month]')!.click();
-      expect(callsTo(settlementStore, 'setOpenMonth')).toEqual([[{ month: '2026-09' }]]);
-      settlementStore.settlement.set(
-        settlementOf({ balance: 80, periods: [period({ month: '2026-09' })] }),
-      );
-      await fixture.whenStable();
-      expect(text(page.querySelector('[data-open-period] h2'))).toBe('September 2026 · pågående');
-    });
-
-    it('warns when the open month ended long ago', async () => {
-      const { page } = await render({
-        settlement: settlementOf({
-          balance: 0,
-          periods: [period({ month: '2026-10', overdue: true })],
-        }),
-      });
-      expect(text(page.querySelector('[data-overdue]'))).toBe('Oktober är inte avslutad');
-    });
-
-    it('shows no warning otherwise', async () => {
-      const { page } = await render({ settlement });
-      expect(page.querySelector('[data-overdue]')).toBeNull();
-    });
-
-    describe('the report', () => {
-      const opened = async (reportSaved: boolean) => {
-        const rendered = await render({
-          settlement: settlementOf({
-            periods: [
-              period({ month: '2026-11' }),
-              period({ month: '2026-10', closedThrough: '2026-10-31', reportSaved }),
-            ],
-          }),
-        });
-        rendered.page
-          .querySelector<HTMLButtonElement>('[data-toggle-closed] [data-disclosure-toggle]')!
-          .click();
-        await rendered.fixture.whenStable();
-        return rendered;
-      };
-
-      it('shows no notice when it is saved', async () => {
-        const { page } = await opened(true);
-        expect(page.querySelector('[data-report-failed]')).toBeNull();
-        expect(page.querySelector('[data-closed-period] [data-menu-trigger]')).not.toBeNull();
-      });
-
-      it('can be saved again, which clears the notice', async () => {
-        const { fixture, page } = await opened(false);
-        expect(text(page.querySelector('[data-report-failed]'))).toBe(
-          'Rapporten kunde inte sparas',
-        );
-
-        await openMenu(fixture, page.querySelector('[data-closed-period]')!);
-        page.querySelector<HTMLButtonElement>('[data-save-report]')!.click();
-        expect(callsTo(settlementStore, 'saveReport')).toEqual([['2026-10']]);
-        settlementStore.settlement.set(
-          settlementOf({
-            periods: [
-              period({ month: '2026-11' }),
-              period({ month: '2026-10', closedThrough: '2026-10-31', reportSaved: true }),
-            ],
-          }),
-        );
-        await fixture.whenStable();
-        expect(page.querySelector('[data-report-failed]')).toBeNull();
-      });
-    });
-
-    describe('undoing', () => {
-      const closedTwice = settlementOf({
-        balance: 0,
-        periods: [
-          period({ month: '2026-12' }),
-          period({ month: '2026-11', closedThrough: '2026-11-30' }),
-          period({ month: '2026-10', closedThrough: '2026-10-31' }),
-        ],
-      });
-
-      it('offers it on the latest close only, after confirmation', async () => {
-        const { fixture, page } = await render({ settlement: closedTwice });
-        page
-          .querySelector<HTMLButtonElement>('[data-toggle-closed] [data-disclosure-toggle]')!
-          .click();
-        await fixture.whenStable();
-        for (const section of page.querySelectorAll('[data-closed-period]')) {
-          await openMenu(fixture, section);
-        }
-        const buttons = page.querySelectorAll('[data-undo-close]');
-        expect(buttons).toHaveLength(1);
-        expect(text(buttons[0])).toBe('Ångra avslut…');
-
-        (buttons[0] as HTMLButtonElement).click();
-        await fixture.whenStable();
-        expect(callsTo(settlementStore, 'undoClose')).toHaveLength(0);
-        expect(text(document.querySelector('[role=alertdialog] [data-title]'))).toBe(
-          'Ångra avslutet av November 2026?',
-        );
-        (document.querySelector('[role=alertdialog] [data-confirm]') as HTMLButtonElement).click();
-        expect(callsTo(settlementStore, 'undoClose')).toHaveLength(1);
-        settlementStore.settlement.set(
-          settlementOf({
-            periods: [
-              period({ month: '2026-11' }),
-              period({ month: '2026-10', closedThrough: '2026-10-31' }),
-            ],
-          }),
-        );
-        await fixture.whenStable();
-        expect(text(page.querySelector('[data-open-period] h2'))).toBe('November 2026 · pågående');
-        expect(document.querySelector('[role=alertdialog]')).toBeNull();
-      });
-
-      it('does nothing when cancelled', async () => {
-        const { fixture, page } = await render({ settlement: closedTwice });
-        page
-          .querySelector<HTMLButtonElement>('[data-toggle-closed] [data-disclosure-toggle]')!
-          .click();
-        await fixture.whenStable();
-        await openMenu(fixture, page.querySelector('[data-closed-period]')!);
-        page.querySelector<HTMLButtonElement>('[data-undo-close]')!.click();
-        await fixture.whenStable();
-        (document.querySelector('[role=alertdialog] [data-cancel]') as HTMLButtonElement).click();
-        await fixture.whenStable();
-        expect(document.querySelector('[role=alertdialog]')).toBeNull();
-        expect(callsTo(settlementStore, 'undoClose')).toHaveLength(0);
-      });
+      expect(text(page)).toContain('Rapporten kunde inte sparas.');
     });
   });
 

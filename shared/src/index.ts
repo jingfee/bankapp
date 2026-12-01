@@ -62,10 +62,8 @@ export {
 } from './shares';
 export type {
   BalanceSetting,
-  CloseMonthRequest,
   PartyNames,
   SetBalanceSettingRequest,
-  SetOpenMonthRequest,
   SettlementBalanceResponse,
   SettlementItem,
   SettlementPayment,

@@ -5,11 +5,11 @@ import type {
   SettlementResponse,
   ShareOption,
 } from '@bankapp/shared';
-import { asc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { createApp } from '../src/app';
 import type { AppDatabase } from '../src/db/database';
 import { DATABASE } from '../src/db/database.module';
-import { accounts, connections, settlementMonths, transactions } from '../src/db/schema';
+import { accounts, connections, transactions } from '../src/db/schema';
 import { FakeEnableBankingClient, testConfig, api } from './support';
 
 describe('the settlement balance', () => {
@@ -158,46 +158,22 @@ describe('the settlement balance', () => {
     ]);
   });
 
-  describe('settlement periods', () => {
-    const close = (closedThrough: string, nextMonth: string) =>
-      api(app).post('/api/settlement/close').send({ closedThrough, nextMonth });
-    const undo = () => api(app).post('/api/settlement/undo-close');
-    const periodRows = () =>
-      db
-        .select({ month: settlementMonths.month, closedThrough: settlementMonths.closedThrough })
-        .from(settlementMonths)
-        .orderBy(asc(settlementMonths.month))
-        .all();
+  it('lists calendar months from the first setting, the current one first', async () => {
+    await setBalance(100, '2026-10-01');
+    settle(30, '2026-10-28');
+    expect((await get()).periods.map((p) => [p.month, p.current, p.carriedOut])).toEqual([
+      ['2026-11', true, 70],
+      ['2026-10', false, 70],
+    ]);
+  });
 
-    it('never write on a read, so an empty database stores no period', async () => {
-      await api(app).get('/api/settlement').expect(200);
-      await api(app).get('/api/settlement/balance').expect(200);
-      expect(periodRows()).toEqual([]);
-      await setBalance(100, '2026-10-01');
-      await get();
-      expect(periodRows()).toEqual([]);
-    });
-
-    it('store the virtual open period with the first close', async () => {
-      await setBalance(100, '2026-10-01');
-      await close('2026-11-10', '2026-12').expect(201);
-      expect(periodRows()).toEqual([
-        { month: '2026-11', closedThrough: '2026-11-10' },
-        { month: '2026-12', closedThrough: null },
-      ]);
-    });
-
-    it('store a close, and an undo removes it', async () => {
-      await setBalance(100, '2026-10-01');
-      settle(30, '2026-11-02');
-      await close('2026-11-10', '2026-12').expect(201);
-      expect((await get()).periods.map((p) => [p.month, p.closedThrough])).toEqual([
-        ['2026-12', null],
-        ['2026-11', '2026-11-10'],
-      ]);
-      await undo().expect(201);
-      expect(periodRows()).toEqual([{ month: '2026-11', closedThrough: null }]);
-      expect((await get()).balance).toBe(70);
-    });
+  it('has no close, undo or month endpoints', async () => {
+    await setBalance(100, '2026-10-01');
+    await api(app)
+      .post('/api/settlement/close')
+      .send({ closedThrough: '2026-10-31', nextMonth: '2026-11' })
+      .expect(404);
+    await api(app).post('/api/settlement/undo-close').expect(404);
+    await api(app).put('/api/settlement/month').send({ month: '2026-10' }).expect(404);
   });
 });

@@ -3,6 +3,7 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import type { AppConfig } from '../config/config';
 import { APP_CONFIG } from '../config/config.module';
+import { SettlementService } from '../settlement/settlement.service';
 import { SyncService } from './sync.service';
 
 /** The name of the job that syncs at `time`, one job per configured time. */
@@ -15,6 +16,7 @@ export class SyncScheduler implements OnModuleInit {
   constructor(
     private readonly registry: SchedulerRegistry,
     private readonly sync: SyncService,
+    private readonly settlement: SettlementService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -38,11 +40,15 @@ export class SyncScheduler implements OnModuleInit {
     );
   }
 
+  /** Runs a sync, then rewrites the previous month's settlement report with its figures (ADR 0020). */
   private startSync(): void {
     try {
-      if (!this.sync.start('scheduled').started) {
+      const { started, finished } = this.sync.start('scheduled');
+      if (!started) {
         this.logger.warn('Skipped a scheduled sync: another sync is running');
+        return;
       }
+      void finished.then(() => this.settlement.writePreviousMonthReport());
     } catch (error) {
       this.logger.error(`Could not start a scheduled sync: ${String(error)}`);
     }

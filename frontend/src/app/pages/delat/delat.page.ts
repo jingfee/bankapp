@@ -26,13 +26,12 @@ import { Skeleton } from '../../skeleton/skeleton';
 import { CategoryIconComponent } from '../../category-icon/category-icon';
 import { CategoryTiles } from '../../category-tiles/category-tiles';
 import { DateField } from '../../date-field/date-field';
-import { MonthField } from '../../month-field/month-field';
 import { parseAmount } from '../../formatting/amount';
 import { MoneyPipe } from '../../formatting/money.pipe';
 import { SettlementStore } from '../../stores/settlement.store';
 import { SharesStore } from '../../stores/shares.store';
 import { TransferText } from '../../transfer-text/transfer-text';
-import { isMonth, today, shiftMonth } from '../../dates';
+import { today } from '../../dates';
 import { APP_LOCALE } from '../../formatting/locale';
 import { ShareControl } from '../../share-control/share-control';
 import { Names, possessive } from '../../names';
@@ -75,7 +74,6 @@ interface SharedRow {
     CategoryIconComponent,
     CategoryTiles,
     DateField,
-    MonthField,
     ShareControl,
     Callout,
     Disclosure,
@@ -148,17 +146,6 @@ interface SharedRow {
                   >
                     Ställ in saldo
                   </button>
-                  @if (open(); as period) {
-                    <button
-                      type="button"
-                      data-close-month
-                      appOfflineDisabled
-                      class="btn btn-secondary btn-sm"
-                      (click)="startClosing(period)"
-                    >
-                      Avsluta {{ monthOnly(period.month).toLowerCase() }}
-                    </button>
-                  }
                 </div>
               }
               @if (settingOpen()) {
@@ -211,113 +198,14 @@ interface SharedRow {
                   </ng-container>
                 </app-sheet>
               }
-
-              @if (open(); as period) {
-                @if (closing()) {
-                  <app-sheet
-                    data-close-form
-                    [heading]="'Avsluta ' + monthOnly(period.month).toLowerCase()"
-                    [dismissible]="!saving()"
-                    (closed)="closing.set(false)"
-                    (submitted)="closeMonth()"
-                  >
-                    <label class="flex flex-col gap-1 text-sm text-muted">
-                      Avslutsdatum
-                      <app-date-field
-                        data-closing-date
-                        [value]="closingDate()"
-                        (valueChange)="closingDate.set($event)"
-                      />
-                    </label>
-                    <label class="flex flex-col gap-1 text-sm text-muted">
-                      Nästa månad
-                      <app-month-field
-                        data-next-month
-                        [value]="nextMonth()"
-                        (valueChange)="nextMonth.set($event)"
-                      />
-                    </label>
-                    @if (error(); as message) {
-                      <app-callout variant="danger">{{ message }}</app-callout>
-                    }
-                    <ng-container sheet-footer>
-                      <button type="button" class="btn btn-ghost" (click)="closing.set(false)">
-                        Avbryt
-                      </button>
-                      <button
-                        type="submit"
-                        data-confirm-close
-                        class="btn btn-primary flex-1"
-                        [appOfflineDisabled]="
-                          saving() || closingDate() === '' || !nextMonthValid(period)
-                        "
-                      >
-                        Avsluta
-                      </button>
-                    </ng-container>
-                  </app-sheet>
-                }
-              }
             </section>
 
-            @if (open(); as period) {
-              <section data-open-period class="card flex flex-col gap-3 p-4 sm:p-5">
-                <div class="flex items-center justify-between gap-3">
-                  <h2 class="card-title">
-                    <span data-period-title>{{ monthName(period.month) }}</span>
-                    <span class="text-sm font-normal text-muted"> · pågående</span>
-                  </h2>
-                  <app-menu label="Åtgärder för perioden">
-                    <button
-                      appMenuItem
-                      type="button"
-                      data-edit-month
-                      appOfflineDisabled
-                      (click)="startEditMonth(period)"
-                    >
-                      Ändra månad
-                    </button>
-                  </app-menu>
-                </div>
-                @if (editingMonth()) {
-                  <app-sheet
-                    data-month-form
-                    heading="Ändra månad"
-                    [dismissible]="!saving()"
-                    (closed)="editingMonth.set(false)"
-                    (submitted)="saveMonth()"
-                  >
-                    <label class="flex flex-col gap-1 text-sm text-muted">
-                      Månad
-                      <app-month-field
-                        data-month-input
-                        [value]="monthDraft()"
-                        (valueChange)="monthDraft.set($event)"
-                      />
-                    </label>
-                    @if (error(); as message) {
-                      <app-callout variant="danger">{{ message }}</app-callout>
-                    }
-                    <ng-container sheet-footer>
-                      <button type="button" class="btn btn-ghost" (click)="editingMonth.set(false)">
-                        Avbryt
-                      </button>
-                      <button
-                        type="submit"
-                        data-save-month
-                        class="btn btn-primary flex-1"
-                        [appOfflineDisabled]="saving() || !monthDraftValid()"
-                      >
-                        Spara
-                      </button>
-                    </ng-container>
-                  </app-sheet>
-                }
-                @if (period.overdue) {
-                  <p data-overdue class="text-sm text-danger">
-                    {{ monthOnly(period.month) }} är inte avslutad
-                  </p>
-                }
+            @if (currentPeriod(); as period) {
+              <section data-current-period class="card flex flex-col gap-3 p-4 sm:p-5">
+                <h2 class="card-title">
+                  <span data-period-title>{{ monthName(period.month) }}</span>
+                  <span class="text-sm font-normal text-muted"> · pågående</span>
+                </h2>
                 <div class="flex justify-between text-sm">
                   <span class="text-muted">Ingående saldo</span>
                   <span data-carried-in class="amount">{{ period.carriedIn | money }}</span>
@@ -336,33 +224,33 @@ interface SharedRow {
                     }
                   </ul>
                 }
-                <div class="flex justify-between border-t border-line pt-3 text-sm font-medium">
-                  <span>Utgående saldo</span>
-                  <span data-carried-out class="amount">{{ period.carriedOut | money }}</span>
+                <div
+                  data-live-balance
+                  class="flex justify-between border-t border-line pt-3 text-sm font-medium"
+                >
+                  <span>Saldo nu</span>
+                  <span class="amount">{{ period.carriedOut | money }}</span>
                 </div>
               </section>
             }
 
-            @if (closed().length > 0) {
+            @if (past().length > 0) {
               <app-disclosure
                 class="card block p-2 sm:p-3"
-                data-toggle-closed
+                data-toggle-past
                 label="Tidigare perioder"
-                [count]="closed().length"
-                [(open)]="showClosed"
+                [count]="past().length"
+                [(open)]="showPast"
               >
                 <div class="flex flex-col gap-4">
-                  @for (period of closed(); track period.month; let first = $first) {
+                  @for (period of past(); track period.month) {
                     <section
-                      data-closed-period
+                      data-past-period
                       [attr.data-month]="period.month"
                       class="card expand-in flex flex-col gap-3 bg-surface-2 p-4 sm:p-5"
                     >
                       <h2 class="card-title">
                         <span data-period-title>{{ monthName(period.month) }}</span>
-                        <span class="text-sm font-normal text-muted">
-                          · avslutad, t.o.m. {{ period.closedThrough | shortDate }}
-                        </span>
                       </h2>
                       <dl class="grid grid-cols-2 gap-y-1 text-sm">
                         <dt class="text-muted">Ingående saldo</dt>
@@ -399,34 +287,18 @@ interface SharedRow {
                         </app-disclosure>
                       }
                       @if (period.reportSaved === false) {
-                        <app-callout data-report-failed variant="danger"
-                          >Rapporten kunde inte sparas</app-callout
-                        >
+                        <p data-report-missing class="text-sm text-muted">Ingen rapport sparad</p>
                       }
                       <div class="flex">
-                        <app-menu label="Åtgärder för perioden">
-                          <button
-                            appMenuItem
-                            type="button"
-                            data-save-report
-                            [appOfflineDisabled]="saving()"
-                            (click)="saveReport(period)"
-                          >
-                            Spara rapport igen
-                          </button>
-                          @if (first) {
-                            <button
-                              appMenuItem
-                              type="button"
-                              data-undo-close
-                              [danger]="true"
-                              [appOfflineDisabled]="saving()"
-                              (click)="undoing.set(period.month)"
-                            >
-                              Ångra avslut…
-                            </button>
-                          }
-                        </app-menu>
+                        <button
+                          type="button"
+                          data-save-report
+                          class="btn btn-secondary btn-sm"
+                          [appOfflineDisabled]="saving()"
+                          (click)="saveReport(period)"
+                        >
+                          {{ period.reportSaved ? 'Spara rapport igen' : 'Spara rapport' }}
+                        </button>
                       </div>
                     </section>
                   }
@@ -683,17 +555,6 @@ interface SharedRow {
         (cancelled)="removing.set(null)"
       />
     }
-
-    @if (undoing(); as month) {
-      <app-confirm
-        [heading]="'Ångra avslutet av ' + monthName(month) + '?'"
-        message="Perioden blir pågående igen och den nya perioden tas bort."
-        confirmLabel="Ångra avslut"
-        [busy]="saving()"
-        (confirmed)="undoClose()"
-        (cancelled)="undoing.set(null)"
-      />
-    }
   `,
 })
 export class DelatPage {
@@ -736,17 +597,12 @@ export class DelatPage {
   protected readonly amount = signal('');
   protected readonly amountValid = computed(() => parseAmount(this.amount()) !== null);
   protected readonly asOf = signal(today());
-  protected readonly showClosed = signal(
-    // ?manad=yyyy-MM opens the page at that month's period, which may be a closed one.
+  protected readonly showPast = signal(
+    // ?manad=yyyy-MM opens the page at that month's period, which may be a past one.
     this.route.snapshot.queryParamMap.get('manad') !== null,
   );
-  /** The closed periods (by month) whose transactions are listed. */
+  /** The past months whose transactions are listed. */
   private readonly itemsOpen = signal<ReadonlySet<string>>(new Set());
-  protected readonly editingMonth = signal(false);
-  protected readonly monthDraft = signal('');
-  protected readonly closing = signal(false);
-  protected readonly closingDate = signal('');
-  protected readonly nextMonth = signal('');
 
   protected readonly ratio = computed(() =>
     [...(this.sharesStore.householdRatio() ?? [])].sort((a, b) => a.from.localeCompare(b.from)),
@@ -755,8 +611,6 @@ export class DelatPage {
   protected readonly editing = signal<string | null>(null);
   /** The ratio entry being removed, awaiting confirmation. */
   protected readonly removing = signal<HouseholdRatioEntry | null>(null);
-  /** The month whose closing is being undone, awaiting confirmation. */
-  protected readonly undoing = signal<string | null>(null);
   protected readonly editFrom = signal('');
   protected readonly editPercent = signal('');
 
@@ -806,13 +660,12 @@ export class DelatPage {
     const date = dates.sort().at(-1);
     return date ? ` · sedan avräkningen ${shortDate(date)}` : '';
   });
-  protected readonly open = computed(() =>
-    this.settlement().periods.find((p) => p.closedThrough === null),
+  /** The current calendar month (_pågående_), shown first (ADR 0020). */
+  protected readonly currentPeriod = computed(() =>
+    this.settlement().periods.find((p) => p.current),
   );
-  protected readonly closed = computed(() =>
-    this.settlement().periods.filter((p) => p.closedThrough !== null),
-  );
-  protected readonly monthDraftValid = computed(() => isMonth(this.monthDraft()));
+  /** The past months, newest first. */
+  protected readonly past = computed(() => this.settlement().periods.filter((p) => !p.current));
 
   /** The ratio in force today, as the backend marks it. */
   protected readonly current = computed(() => {
@@ -867,11 +720,6 @@ export class DelatPage {
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
-  /** `2026-10` as "Oktober". */
-  protected monthOnly(month: string): string {
-    return this.monthName(month).split(' ')[0]!;
-  }
-
   protected itemsShown(period: SettlementPeriod): boolean {
     return this.itemsOpen().has(period.month);
   }
@@ -882,64 +730,18 @@ export class DelatPage {
     this.itemsOpen.set(next);
   }
 
-  protected startEditMonth(period: SettlementPeriod): void {
-    this.monthDraft.set(period.month);
-    this.editingMonth.set(true);
-  }
-
-  protected saveMonth(): void {
-    this.run(
-      this.settlementStore.setOpenMonth({ month: this.monthDraft() }),
-      'Månaden kunde inte ändras. Den måste vara senare än den förra.',
-      () => this.editingMonth.set(false),
-    );
-  }
-
-  /** Opens the close form: the day the partner last paid in the period, else today. */
-  protected startClosing(period: SettlementPeriod): void {
-    this.closingDate.set(period.payments.at(-1)?.date ?? today());
-    this.nextMonth.set(shiftMonth(period.month, 1));
-    this.closing.set(true);
-  }
-
-  protected nextMonthValid(period: SettlementPeriod): boolean {
-    return isMonth(this.nextMonth()) && this.nextMonth() > period.month;
-  }
-
-  protected closeMonth(): void {
-    this.run(
-      this.settlementStore.close({
-        closedThrough: this.closingDate(),
-        nextMonth: this.nextMonth(),
-      }),
-      'Månaden kunde inte avslutas. Kontrollera datum och nästa månad.',
-      () => this.closing.set(false),
-    );
-  }
-
   protected saveReport(period: SettlementPeriod): void {
     this.run(this.settlementStore.saveReport(period.month), 'Rapporten kunde inte sparas.');
   }
 
-  protected undoClose(): void {
-    this.run(this.settlementStore.undoClose(), 'Avslutet kunde inte ångras.', () =>
-      this.undoing.set(null),
-    );
-  }
-
   /** Sends a change to the periods and shows the answer, or `failure`. */
-  private run(request: Observable<SettlementResponse>, failure: string, done?: () => void): void {
+  private run(request: Observable<SettlementResponse>, failure: string): void {
     this.saving.set(true);
     this.error.set(null);
     request.subscribe({
-      next: () => {
-        done?.();
-        this.saving.set(false);
-      },
+      next: () => this.saving.set(false),
       error: (error: unknown) => {
         this.error.set(saveFailureMessage(error, failure));
-        // A confirmation gives way to the error on the page.
-        this.undoing.set(null);
         this.saving.set(false);
       },
     });

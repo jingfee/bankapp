@@ -124,20 +124,18 @@ describe('OverviewPage', () => {
 
   const period = (month: string, overrides: Partial<SettlementPeriod> = {}): SettlementPeriod => ({
     month,
-    closedThrough: null,
-    startsOn: null,
-    reportSaved: null,
+    current: month === '2026-11',
+    reportSaved: month === '2026-11' ? null : true,
     carriedIn: 0,
     balanceSettings: [],
     items: [],
     payments: [],
     paid: 0,
     carriedOut: 0,
-    overdue: false,
     ...overrides,
   });
 
-  /** A bare number is the live balance of an open November. */
+  /** A bare number is the live balance of the current month, November. */
   const settlementOf = (setting: number | null | SettlementResponse): SettlementResponse =>
     typeof setting === 'object' && setting !== null
       ? setting
@@ -263,84 +261,61 @@ describe('OverviewPage', () => {
       expect(text(card(page))).toContain('Att överföra: Kim → Robin');
     });
 
-    it('shows what a closed month paid, with where it was closed and what was left', async () => {
+    it('shows what a past month paid and what it carried out', async () => {
       const page = await viewing('2026-10', {
         balance: 50,
         periods: [
           period('2026-11', { carriedIn: 120, carriedOut: 50 }),
-          period('2026-10', { closedThrough: '2026-11-02', paid: 800, carriedOut: 120 }),
+          period('2026-10', { paid: 800, carriedOut: 120 }),
         ],
         balanceSettings: [],
       });
 
       expect(text(card(page)?.querySelector('[data-amount]'))).toBe('800,00\u00a0kr');
-      expect(text(card(page))).toContain('Avslutad 2 nov');
+      expect(text(card(page))).toContain('Betalt');
       expect(text(card(page))).toContain('120 kr kvar');
+      expect(text(card(page))).not.toContain('Avslutad');
       expect(card(page)?.getAttribute('href')).toBe('/delat?manad=2026-10');
     });
 
-    it('marks a closed month with a check and no violet, and an open one with the violet exchange badge', async () => {
-      const closed = await viewing('2026-10', {
+    it('marks a past month with a check and no violet, and the current one with the violet exchange badge', async () => {
+      const past = await viewing('2026-10', {
         balance: 0,
-        periods: [period('2026-11'), period('2026-10', { closedThrough: '2026-10-31', paid: 800 })],
+        periods: [period('2026-11'), period('2026-10', { paid: 800 })],
         balanceSettings: [],
       });
-      expect(text(card(closed)?.querySelector('[data-settlement-badge]'))).toBe('✓');
-      expect(card(closed)?.classList.contains('settlement-row-open')).toBe(false);
-      expect(text(card(closed))).toContain('Avslutad 31 okt');
+      expect(text(card(past)?.querySelector('[data-settlement-badge]'))).toBe('✓');
+      expect(card(past)?.classList.contains('settlement-row-open')).toBe(false);
 
       const { page: open } = await render(overview(), accountsOf([]), 4312);
       expect(text(card(open)?.querySelector('[data-settlement-badge]'))).toBe('⇄');
       expect(card(open)?.classList.contains('settlement-row-open')).toBe(true);
     });
 
-    it('does not mention a balance left when the closed month ended even', async () => {
+    it('does not mention a balance left when the past month ended even', async () => {
       const page = await viewing('2026-10', {
         balance: 0,
-        periods: [period('2026-11'), period('2026-10', { closedThrough: '2026-10-31', paid: 800 })],
+        periods: [period('2026-11'), period('2026-10', { paid: 800 })],
         balanceSettings: [],
       });
 
       expect(text(card(page))).not.toContain('kvar');
     });
 
-    it('keeps a month closed late under its own month', async () => {
-      const page = await viewing('2026-10', {
-        balance: 0,
-        periods: [period('2026-12'), period('2026-10', { closedThrough: '2026-12-03', paid: 300 })],
-        balanceSettings: [],
-      });
-
-      expect(text(card(page))).toContain('Avslutad 3 dec');
-    });
-
-    it('never says that a month is not closed, even when it is overdue', async () => {
+    it('never warns that a month is not closed', async () => {
       const page = await viewing('2026-10', {
         balance: 90,
-        periods: [period('2026-10', { overdue: true, carriedOut: 90 })],
+        periods: [period('2026-11', { carriedIn: 90, carriedOut: 90 }), period('2026-10')],
         balanceSettings: [],
       });
 
-      expect(text(card(page))).toContain('Att överföra: Robin → Kim');
       expect(text(card(page))).not.toContain('inte avslutad');
-    });
-
-    it('shows the earlier open month on the current month, linking to it', async () => {
-      const { page } = await render(overview(), accountsOf([]), {
-        balance: 90,
-        periods: [period('2026-10', { overdue: true, carriedOut: 90 })],
-        balanceSettings: [],
-      });
-
-      expect(text(card(page)?.querySelector('[data-amount]'))).toBe('90,00\u00a0kr');
-      expect(text(card(page))).not.toContain('inte avslutad');
-      expect(card(page)?.getAttribute('href')).toBe('/delat?manad=2026-10');
     });
 
     it('is hidden for a month without a period', async () => {
       const page = await viewing('2026-09', {
         balance: 0,
-        periods: [period('2026-11'), period('2026-10', { closedThrough: '2026-10-31' })],
+        periods: [period('2026-11'), period('2026-10')],
         balanceSettings: [],
       });
 

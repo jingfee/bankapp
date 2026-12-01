@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import type { PartyNames, SettlementPeriod, ShareOption } from '@bankapp/shared';
 import { partnerPossessive } from '../names/possessive';
 import { roundOre } from '../transactions/owners-part';
+import { monthEnd } from '../calendar';
 
 const MONEY_FORMAT = '# ##0,00 "kr"';
 const DATE_FORMAT = 'yyyy-MM-dd';
@@ -33,7 +34,7 @@ export function reportFileName(month: string): { dir: string; file: string } {
 /** A calendar day as a real date, kept at UTC midnight so it shows as the same day everywhere. */
 const day = (value: string) => new Date(`${value}T00:00:00Z`);
 
-/** The settlement report of one closed period: summary, transactions and settlements. */
+/** The settlement report of one calendar month: summary, transactions and settlements. */
 export async function buildSettlementWorkbook(
   period: SettlementPeriod,
   madeAt: Date,
@@ -45,8 +46,6 @@ export async function buildSettlementWorkbook(
   workbook.created = madeAt;
   workbook.creator = 'Bankapp';
 
-  const startsOn =
-    period.startsOn ?? period.balanceSettings[0]?.asOf ?? period.items[0]?.date ?? null;
   const partnerPart = roundOre(period.items.reduce((sum, item) => sum + item.partnerPart, 0));
 
   const summary = workbook.addWorksheet('Sammanfattning');
@@ -58,12 +57,8 @@ export async function buildSettlementWorkbook(
     if (format) row.getCell(2).numFmt = format;
   };
   addRow('Månad', monthTitle(period.month));
-  addRow('Första dag', startsOn === null ? null : day(startsOn), DATE_FORMAT);
-  addRow(
-    'Sista dag',
-    period.closedThrough === null ? null : day(period.closedThrough),
-    DATE_FORMAT,
-  );
+  addRow('Första dag', day(`${period.month}-01`), DATE_FORMAT);
+  addRow('Sista dag', day(monthEnd(period.month)), DATE_FORMAT);
   addRow('Ingående saldo', period.carriedIn, MONEY_FORMAT);
   addRow(`${partnersPart} av perioden`, partnerPart, MONEY_FORMAT);
   addRow('Betalt genom avräkningar', period.paid, MONEY_FORMAT);

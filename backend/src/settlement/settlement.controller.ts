@@ -1,8 +1,6 @@
-import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import type {
-  CloseMonthRequest,
   SetBalanceSettingRequest,
-  SetOpenMonthRequest,
   SettlementBalanceResponse,
   SettlementResponse,
 } from '@bankapp/shared';
@@ -41,27 +39,9 @@ export class SettlementController {
     return this.settlement.setBalance(amount, asOf);
   }
 
-  /** Closes the open period (_Avsluta månad_) and opens the next month. */
-  @Post('close')
-  close(@Body() body: Partial<CloseMonthRequest> | undefined): Promise<SettlementResponse> {
-    return this.settlement.closeMonth(body);
-  }
-
-  /** Saves a closed month's Excel report again, replacing the file with the current figures. */
+  /** Saves a past month's Excel report again, replacing the file with the current figures. */
   @Post('periods/:month/report')
   saveReport(@Param('month') month: string): Promise<SettlementResponse> {
     return this.settlement.saveReport(month);
-  }
-
-  /** Undoes the latest close. */
-  @Post('undo-close')
-  undoClose(): SettlementResponse {
-    return this.settlement.undoClose();
-  }
-
-  /** Renames the open period's month. */
-  @Put('month')
-  setMonth(@Body() body: Partial<SetOpenMonthRequest> | undefined): SettlementResponse {
-    return this.settlement.setOpenMonth(body?.month);
   }
 }

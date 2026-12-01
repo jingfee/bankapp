@@ -1,7 +1,6 @@
 import {
   addMonths,
   daysInMonth,
-  endedDaysAgo,
   isDay,
   isMonth,
   monthEnd,
@@ -93,17 +92,6 @@ describe('the calendar', () => {
 
   it('gives the month of a day', () => {
     expect(monthOfDay('2026-11-24')).toBe('2026-11');
-  });
-
-  it.each([
-    ['2026-10', '2026-11-07', 7],
-    ['2026-10', '2026-10-31', 0],
-    ['2026-10', '2026-10-15', -16],
-    ['2026-12', '2027-01-02', 2],
-    ['2024-02', '2024-03-01', 1],
-    ['2026-02', '2026-03-01', 1],
-  ])('month %s ended %s days ago on %s', (month, today, expected) => {
-    expect(endedDaysAgo(month, today)).toBe(expected);
   });
 
   it.each([

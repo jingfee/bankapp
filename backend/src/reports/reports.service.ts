@@ -1,13 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { chmodSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import type { SettlementPeriod } from '@bankapp/shared';
 import { CLOCK, type Clock } from '../clock';
 import type { AppConfig } from '../config/config';
 import { APP_CONFIG } from '../config/config.module';
 import { buildSettlementWorkbook, reportFileName } from './settlement-workbook';
 
-/** Saves each closed month's settlement report as an Excel file under the reports folder. */
+/** Saves each past month's settlement report as an Excel file under the reports folder. */
 @Injectable()
 export class ReportsService {
   constructor(
@@ -24,7 +25,7 @@ export class ReportsService {
     return existsSync(this.path(month));
   }
 
-  /** Writes the report of a closed period, replacing an earlier one; throws when it cannot. */
+  /** Writes the report of a past month, replacing an earlier one; throws when it cannot. */
   async write(period: SettlementPeriod): Promise<void> {
     const workbook = await buildSettlementWorkbook(period, this.wallClock(), {
       owner: this.config.ownerName,
@@ -33,8 +34,8 @@ export class ReportsService {
     const file = this.path(period.month);
     // The reports hold personal data: readable by the app's user only.
     mkdirSync(join(file, '..'), { recursive: true, mode: 0o700 });
-    const partial = `${file}.partial`;
-    rmSync(partial, { force: true });
+    // Its own temporary name, so a scheduled rewrite and a save-again never clash.
+    const partial = `${file}.${randomUUID()}.partial`;
     try {
       // Written under a temporary name, so a failed write never leaves a broken report.
       await workbook.xlsx.writeFile(partial);
@@ -53,9 +54,5 @@ export class ReportsService {
       timeStyle: 'medium',
     }).format(this.clock.now());
     return new Date(`${text.replace(' ', 'T')}Z`);
-  }
-
-  remove(month: string): void {
-    rmSync(this.path(month), { force: true });
   }
 }
