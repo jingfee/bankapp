@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, isNotNull, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, min, type SQL } from 'drizzle-orm';
 import type {
   OverviewCategory,
   OverviewResponse,
@@ -8,13 +8,13 @@ import type {
   OverviewView,
   Transaction,
 } from '@bankapp/shared';
-import { daysInMonth, shiftMonth } from '../calendar';
+import { daysInMonth, monthOfDay, shiftMonth } from '../calendar';
 import { CLOCK, type Clock } from '../clock';
 import type { AppDatabase } from '../db/database';
 import { DATABASE } from '../db/database.module';
 import { categories, subcategories, transactions } from '../db/schema';
 import { roundOre } from '../transactions/owners-part';
-import { purchases, queryTransactions, toListed } from '../transactions/query';
+import { onVisibleAccount, purchases, queryTransactions, toListed } from '../transactions/query';
 import { WELL_KNOWN_SUBCATEGORIES } from '../well-known-subcategories';
 
 /**
@@ -55,6 +55,7 @@ export class OverviewService {
     const previous = this.summarise(shiftMonth(month, -1), view);
     return {
       month,
+      firstMonth: this.firstMonth(),
       totals: current.totals,
       previous: previous.totals,
       spendingByDay: { current: current.spendingByDay, previous: previous.spendingByDay },
@@ -66,6 +67,15 @@ export class OverviewService {
       categories: current.categories,
       uncategorised: current.uncategorised,
     };
+  }
+
+  private firstMonth(): string | null {
+    const { date } = this.db
+      .select({ date: min(transactions.date) })
+      .from(transactions)
+      .where(onVisibleAccount(this.db))
+      .get()!;
+    return date === null ? null : monthOfDay(date);
   }
 
   private savingsSubcategoryId(): number | null {

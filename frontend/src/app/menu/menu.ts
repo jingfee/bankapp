@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { Icon } from '../icon/icon';
 import { registerOverlay } from '../overlays';
+import { isPhone } from '../phone';
 
 /** One action in an `<app-menu>`. Destructive actions come last and set `danger`. */
 @Directive({
@@ -27,8 +28,6 @@ import { registerOverlay } from '../overlays';
 export class MenuItem {
   readonly danger = input(false);
 }
-
-const MOBILE_QUERY = '(max-width: 39.99rem)';
 
 /**
  * A ⋯ button for the secondary and destructive actions of a card or row. The actions open as an
@@ -113,7 +112,7 @@ export class Menu {
   }
 
   private show(): void {
-    this.mobile.set(typeof matchMedia === 'function' && matchMedia(MOBILE_QUERY).matches);
+    this.mobile.set(isPhone());
     const rect = this.trigger().nativeElement.getBoundingClientRect();
     this.anchor.set({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
     this.overlay = registerOverlay();

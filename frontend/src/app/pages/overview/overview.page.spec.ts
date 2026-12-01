@@ -82,6 +82,7 @@ describe('OverviewPage', () => {
 
   const overview = (overrides: Partial<OverviewResponse> = {}): OverviewResponse => ({
     month: '2026-11',
+    firstMonth: '2025-01',
     totals: totals(0, 0),
     previous: totals(0, 0),
     spendingByDay: { current: Array(30).fill(0), previous: Array(31).fill(0) },
@@ -912,6 +913,55 @@ describe('OverviewPage', () => {
       await answer(overview({ month: '2025-12' }));
 
       expect(text(page.querySelector('[data-month]'))).toBe('december 2025');
+    });
+  });
+
+  describe('the month picker', () => {
+    const title = (page: HTMLElement) =>
+      page.querySelector<HTMLButtonElement>('[data-month] button[data-month-title]');
+    const month = (page: HTMLElement, value: string) =>
+      page.querySelector<HTMLButtonElement>(`[data-pick="${value}"]`);
+
+    it('shows the month picked from the title', async () => {
+      const { fixture, page } = await render();
+
+      await click(fixture, title(page));
+      await click(fixture, month(page, '2026-04'));
+      await answer(overview({ month: '2026-04', totals: totals(0, 250) }));
+      await fixture.whenStable();
+
+      expect(page.querySelector('[data-month-picker]')).toBeNull();
+      expect(text(title(page))).toBe('april 2026');
+      expect(text(page.querySelector('[data-total="spending"] [data-amount]'))).toBe(
+        '250,00\u00a0kr',
+      );
+      expect(page.querySelector<HTMLButtonElement>('[data-next-month]')?.disabled).toBe(false);
+    });
+
+    it('closes what was open, as ‹ › do', async () => {
+      const food = category(2, 'Mat & Dryck', 600, [[12, 'Livsmedel', 600]]);
+      const { fixture, page } = await render(overview({ categories: [food] }));
+      await click(fixture, row(page, 'Mat & Dryck')?.querySelector('button') ?? null);
+
+      await click(fixture, title(page));
+      await click(fixture, month(page, '2026-10'));
+      await answer(overview({ month: '2026-10', categories: [food] }));
+      await fixture.whenStable();
+
+      expect(page.querySelector('[data-subcategory-row]')).toBeNull();
+    });
+
+    it('cannot pick a month before the data starts, also while a month is loading', async () => {
+      const { fixture, page } = await render(overview({ firstMonth: '2026-09' }));
+      // October is not answered yet.
+      await click(fixture, page.querySelector('[data-previous-month]'));
+
+      await click(fixture, title(page));
+
+      expect(month(page, '2026-08')?.disabled).toBe(true);
+      expect(month(page, '2026-09')?.disabled).toBe(false);
+      expect(month(page, '2026-12')?.disabled).toBe(true);
+      expect(page.querySelector<HTMLButtonElement>('[data-previous-year]')?.disabled).toBe(true);
     });
   });
 

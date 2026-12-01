@@ -8,6 +8,7 @@ import { type OverviewParams, OverviewStore } from './overview.store';
 
 const overview = (spending: number): OverviewResponse => ({
   month: '2026-11',
+  firstMonth: '2026-01',
   totals: { income: 0, spending, net: -spending },
   previous: { income: 0, spending: 0, net: 0 },
   spendingByDay: { current: [], previous: [] },
