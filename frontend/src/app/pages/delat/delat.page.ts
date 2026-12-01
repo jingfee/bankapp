@@ -22,6 +22,7 @@ import { Menu, MenuItem } from '../../menu/menu';
 import { Sheet } from '../../sheet/sheet';
 import { Icon } from '../../icon/icon';
 import { Disclosure } from '../../disclosure/disclosure';
+import { MonthPicker } from '../../month-picker/month-picker';
 import { Skeleton } from '../../skeleton/skeleton';
 import { CategoryIconComponent } from '../../category-icon/category-icon';
 import { CategoryTiles } from '../../category-tiles/category-tiles';
@@ -77,6 +78,7 @@ interface SharedRow {
     ShareControl,
     Callout,
     Disclosure,
+    MonthPicker,
     Icon,
     Skeleton,
     Confirm,
@@ -108,8 +110,21 @@ interface SharedRow {
       } @else {
         <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
           <div class="flex min-w-0 flex-col gap-4">
-            <section data-balance-card class="card glow-violet flex flex-col gap-4 p-5 sm:p-6">
-              <h2 class="eyebrow">Avräkningssaldo</h2>
+            <section data-balance-card class="card flex flex-col gap-4 p-5 sm:p-6">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="eyebrow">Avräkningssaldo</h2>
+                @if (!settlementFailed() && !settlementLoading()) {
+                  <button
+                    type="button"
+                    data-open-setting
+                    appOfflineDisabled
+                    class="btn btn-secondary btn-sm"
+                    (click)="settingOpen.set(true)"
+                  >
+                    Ställ in saldo
+                  </button>
+                }
+              </div>
               @if (settlementFailed()) {
                 <app-read-failed
                   >Avräkningen kunde inte hämtas. Försök igen senare.</app-read-failed
@@ -135,19 +150,6 @@ interface SharedRow {
                 </div>
               }
 
-              @if (!settlementFailed() && !settlementLoading()) {
-                <div class="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    data-open-setting
-                    appOfflineDisabled
-                    class="btn btn-secondary btn-sm"
-                    (click)="settingOpen.set(true)"
-                  >
-                    Ställ in saldo
-                  </button>
-                </div>
-              }
               @if (settingOpen()) {
                 <app-sheet
                   data-setting-form
@@ -200,110 +202,127 @@ interface SharedRow {
               }
             </section>
 
-            @if (currentPeriod(); as period) {
-              <section data-current-period class="card flex flex-col gap-3 p-4 sm:p-5">
-                <h2 class="card-title">
-                  <span data-period-title>{{ monthName(period.month) }}</span>
-                  <span class="text-sm font-normal text-muted"> · pågående</span>
-                </h2>
-                <div class="flex justify-between text-sm">
-                  <span class="text-muted">Ingående saldo</span>
-                  <span data-carried-in class="amount">{{ period.carriedIn | money }}</span>
-                </div>
-                <ng-container
-                  [ngTemplateOutlet]="itemList"
-                  [ngTemplateOutletContext]="{ $implicit: period.items }"
-                />
-                @if (period.payments.length > 0) {
-                  <ul class="flex flex-col gap-1 border-t border-line pt-3 text-sm">
-                    @for (payment of period.payments; track payment.transactionId) {
-                      <li data-payment class="flex justify-between">
-                        <span class="text-muted">Betalt {{ payment.date | shortDate }}</span>
-                        <span class="amount">{{ payment.amount | money }}</span>
-                      </li>
-                    }
-                  </ul>
-                }
-                <div
-                  data-live-balance
-                  class="flex justify-between border-t border-line pt-3 text-sm font-medium"
-                >
-                  <span>Saldo nu</span>
-                  <span class="amount">{{ period.carriedOut | money }}</span>
-                </div>
-              </section>
-            }
-
-            @if (past().length > 0) {
-              <app-disclosure
-                class="card block p-2 sm:p-3"
-                data-toggle-past
-                label="Tidigare perioder"
-                [count]="past().length"
-                [(open)]="showPast"
-              >
-                <div class="flex flex-col gap-4">
-                  @for (period of past(); track period.month) {
-                    <section
-                      data-past-period
-                      [attr.data-month]="period.month"
-                      class="card expand-in flex flex-col gap-3 bg-surface-2 p-4 sm:p-5"
+            @if (selectedPeriod(); as period) {
+              <section data-period-card class="card flex flex-col gap-3 p-4 sm:p-5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-1">
+                    <button
+                      type="button"
+                      data-previous-month
+                      aria-label="Föregående månad"
+                      class="btn btn-ghost size-10 px-0 text-2xl"
+                      [disabled]="!canGoBack()"
+                      (click)="step(-1)"
                     >
-                      <h2 class="card-title">
-                        <span data-period-title>{{ monthName(period.month) }}</span>
-                      </h2>
-                      <dl class="grid grid-cols-2 gap-y-1 text-sm">
-                        <dt class="text-muted">Ingående saldo</dt>
-                        <dd data-carried-in class="text-right amount">
-                          {{ period.carriedIn | money }}
-                        </dd>
-                        <dt class="text-muted">{{ partnersCapital() }} del</dt>
-                        <dd data-period-part class="text-right amount">
-                          {{ partnerPartSum(period) | money }}
-                        </dd>
-                        @for (payment of period.payments; track payment.transactionId) {
-                          <dt class="text-muted">Betalt {{ payment.date | shortDate }}</dt>
-                          <dd data-payment class="text-right amount">
-                            {{ payment.amount | money }}
-                          </dd>
-                        }
-                        <dt class="font-medium">Utgående saldo</dt>
-                        <dd data-carried-out class="text-right font-medium amount">
-                          {{ period.carriedOut | money }}
-                        </dd>
-                      </dl>
-                      @if (period.items.length > 0) {
-                        <app-disclosure
-                          data-toggle-items
-                          label="Transaktioner"
-                          [count]="period.items.length"
-                          [open]="itemsShown(period)"
-                          (openChange)="toggleItems(period)"
-                        >
-                          <ng-container
-                            [ngTemplateOutlet]="itemList"
-                            [ngTemplateOutletContext]="{ $implicit: period.items }"
-                          />
-                        </app-disclosure>
-                      }
-                      @if (period.reportSaved === false) {
-                        <p data-report-missing class="text-sm text-muted">Ingen rapport sparad</p>
-                      }
-                      <div class="flex">
-                        <button
-                          type="button"
-                          data-save-report
-                          class="btn btn-secondary btn-sm"
-                          [appOfflineDisabled]="saving()"
-                          (click)="saveReport(period)"
-                        >
-                          {{ period.reportSaved ? 'Spara rapport igen' : 'Spara rapport' }}
-                        </button>
-                      </div>
-                    </section>
+                      ‹
+                    </button>
+                    <h2 class="card-title whitespace-nowrap">
+                      <app-month-picker
+                        data-period-title
+                        [month]="period.month"
+                        [current]="currentMonth()"
+                        [first]="firstMonth()"
+                        (picked)="show($event)"
+                        >{{ monthName(period.month) }}</app-month-picker
+                      >
+                    </h2>
+                    <button
+                      type="button"
+                      data-next-month
+                      aria-label="Nästa månad"
+                      class="btn btn-ghost size-10 px-0 text-2xl"
+                      [disabled]="!canGoForward()"
+                      (click)="step(1)"
+                    >
+                      ›
+                    </button>
+                  </div>
+                  @if (period.current) {
+                    <span data-period-pill class="net-pill !bg-accent/15 !text-accent">Pågår</span>
+                  } @else {
+                    <span data-period-pill class="net-pill">Avslutad</span>
                   }
                 </div>
-              </app-disclosure>
+                @if (period.current) {
+                  <div class="flex justify-between text-sm">
+                    <span class="text-muted">Ingående saldo</span>
+                    <span data-carried-in class="amount">{{ period.carriedIn | money }}</span>
+                  </div>
+                  <ng-container
+                    [ngTemplateOutlet]="itemList"
+                    [ngTemplateOutletContext]="{ $implicit: period.items }"
+                  />
+                  @if (period.payments.length > 0) {
+                    <ul class="flex flex-col gap-1 border-t border-line pt-3 text-sm">
+                      @for (payment of period.payments; track payment.transactionId) {
+                        <li data-payment class="flex justify-between">
+                          <span class="text-muted">Betalt {{ payment.date | shortDate }}</span>
+                          <span class="amount">{{ payment.amount | money }}</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  <div
+                    data-live-balance
+                    class="flex justify-between border-t border-line pt-3 text-sm font-medium"
+                  >
+                    <span>Saldo nu</span>
+                    <span class="amount">{{ period.carriedOut | money }}</span>
+                  </div>
+                } @else {
+                  <dl class="grid grid-cols-2 gap-y-1 text-sm">
+                    <dt class="text-muted">Ingående saldo</dt>
+                    <dd data-carried-in class="text-right amount">
+                      {{ period.carriedIn | money }}
+                    </dd>
+                    <dt class="text-muted">{{ partnersCapital() }} del</dt>
+                    <dd data-period-part class="text-right amount">
+                      {{ partnerPartSum(period) | money }}
+                    </dd>
+                    @for (payment of period.payments; track payment.transactionId) {
+                      <dt class="text-muted">Betalt {{ payment.date | shortDate }}</dt>
+                      <dd data-payment class="text-right amount">
+                        {{ payment.amount | money }}
+                      </dd>
+                    }
+                    <dt class="border-t border-line pt-2 font-medium">Utgående saldo</dt>
+                    <dd
+                      data-carried-out
+                      class="border-t border-line pt-2 text-right font-medium amount"
+                    >
+                      {{ period.carriedOut | money }}
+                    </dd>
+                  </dl>
+                  @if (period.items.length > 0) {
+                    <app-disclosure
+                      data-toggle-items
+                      label="Transaktioner"
+                      [count]="period.items.length"
+                      [open]="itemsShown(period)"
+                      (openChange)="toggleItems(period)"
+                    >
+                      <ng-container
+                        [ngTemplateOutlet]="itemList"
+                        [ngTemplateOutletContext]="{ $implicit: period.items }"
+                      />
+                    </app-disclosure>
+                  }
+                  @if (period.reportSaved === false) {
+                    <p data-report-missing class="text-sm text-muted">Ingen rapport sparad</p>
+                  }
+                  <div class="flex">
+                    <button
+                      type="button"
+                      data-save-report
+                      class="btn btn-secondary btn-sm"
+                      [appOfflineDisabled]="saving()"
+                      (click)="saveReport(period)"
+                    >
+                      {{ period.reportSaved ? 'Spara rapport igen' : 'Spara rapport' }}
+                    </button>
+                  </div>
+                }
+              </section>
             }
           </div>
 
@@ -597,9 +616,9 @@ export class DelatPage {
   protected readonly amount = signal('');
   protected readonly amountValid = computed(() => parseAmount(this.amount()) !== null);
   protected readonly asOf = signal(today());
-  protected readonly showPast = signal(
-    // ?manad=yyyy-MM opens the page at that month's period, which may be a past one.
-    this.route.snapshot.queryParamMap.get('manad') !== null,
+  /** The month asked for with `?manad=yyyy-MM`, or picked since; it may not exist as a period. */
+  private readonly chosen = signal<string | null>(
+    this.route.snapshot.queryParamMap.get('manad') ?? null,
   );
   /** The past months whose transactions are listed. */
   private readonly itemsOpen = signal<ReadonlySet<string>>(new Set());
@@ -654,8 +673,45 @@ export class DelatPage {
   protected readonly currentPeriod = computed(() =>
     this.settlement().periods.find((p) => p.current),
   );
-  /** The past months, newest first. */
-  protected readonly past = computed(() => this.settlement().periods.filter((p) => !p.current));
+  /** The current month, `YYYY-MM`: the last the period card can show. */
+  protected readonly currentMonth = computed(
+    () => this.currentPeriod()?.month ?? today().slice(0, 7),
+  );
+  /** The first month with a period; none before the settlement arrives. */
+  protected readonly firstMonth = computed<string | null>(() => {
+    const months = this.settlement().periods.map((p) => p.month);
+    return months.length === 0 ? null : months.reduce((a, b) => (a < b ? a : b));
+  });
+  /** The period the card shows: the chosen month if it exists, otherwise the current one. */
+  protected readonly selectedPeriod = computed(() => {
+    const periods = this.settlement().periods;
+    const chosen = this.chosen();
+    return (
+      (chosen === null ? undefined : periods.find((p) => p.month === chosen)) ??
+      periods.find((p) => p.current)
+    );
+  });
+  protected readonly canGoBack = computed(() => {
+    const month = this.selectedPeriod()?.month;
+    const first = this.firstMonth();
+    return month !== undefined && first !== null && month > first;
+  });
+  protected readonly canGoForward = computed(() => {
+    const month = this.selectedPeriod()?.month;
+    return month !== undefined && month < this.currentMonth();
+  });
+
+  protected show(month: string): void {
+    this.chosen.set(month);
+  }
+
+  protected step(by: -1 | 1): void {
+    const month = this.selectedPeriod()?.month;
+    if (month === undefined) return;
+    const [year, number] = month.split('-').map(Number) as [number, number];
+    const next = new Date(year, number - 1 + by, 1);
+    this.show(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`);
+  }
 
   /** The ratio in force today, as the backend marks it. */
   protected readonly current = computed(() => {
