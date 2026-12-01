@@ -36,7 +36,6 @@ export const RANGES = [
   { id: 'all', label: 'Allt' },
 ] as const;
 export type Range = (typeof RANGES)[number]['id'];
-export type ChartMode = 'debt' | 'paid';
 
 /** The months the chart shows: the latest 12, or all of them. */
 export function inRange(months: MortgageMonth[], range: Range): MortgageMonth[] {
@@ -72,55 +71,31 @@ function niceTop(value: number): number {
   return step * magnitude;
 }
 
-/**
- * Debt: one stacked bar per month, a segment per part. Paid: two bars per month, the estimate
- * and what was paid.
- */
+/** One stacked bar per month, a segment per part. */
 export function buildChart(
   months: MortgageMonth[],
-  mode: ChartMode,
   colours: Map<number | string, string>,
 ): MortgageChart {
   const slot = CHART_WIDTH / Math.max(months.length, 1);
   const barWidth = Math.min(slot * 0.62, 28);
-  const values = months.map((m) =>
-    mode === 'debt' ? m.debts.reduce((sum, d) => sum + d.debt, 0) : Math.max(m.total, m.paid),
-  );
+  const values = months.map((m) => m.debts.reduce((sum, d) => sum + d.debt, 0));
   const top = niceTop(Math.max(0, ...values));
   const scale = (value: number) => (value / top) * CHART_HEIGHT;
   const bars: Bar[] = [];
   months.forEach((m, i) => {
     const centre = slot * i + slot / 2;
-    if (mode === 'debt') {
-      let floor = 0;
-      for (const part of m.debts) {
-        const height = scale(part.debt);
-        bars.push({
-          x: centre - barWidth / 2,
-          width: barWidth,
-          y: CHART_HEIGHT - floor - height,
-          height,
-          series: String(part.partId),
-          colour: colours.get(part.partId) ?? 'var(--color-muted)',
-        });
-        floor += height;
-      }
-    } else {
-      const each = barWidth / 2;
-      for (const [n, key, value] of [
-        [0, 'estimate', m.total],
-        [1, 'paid', m.paid],
-      ] as const) {
-        const height = scale(value);
-        bars.push({
-          x: centre - barWidth / 2 + n * each,
-          width: each,
-          y: CHART_HEIGHT - height,
-          height,
-          series: key,
-          colour: colours.get(key) ?? 'var(--color-muted)',
-        });
-      }
+    let floor = 0;
+    for (const part of m.debts) {
+      const height = scale(part.debt);
+      bars.push({
+        x: centre - barWidth / 2,
+        width: barWidth,
+        y: CHART_HEIGHT - floor - height,
+        height,
+        series: String(part.partId),
+        colour: colours.get(part.partId) ?? 'var(--color-muted)',
+      });
+      floor += height;
     }
   });
   return {
