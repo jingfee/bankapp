@@ -159,7 +159,12 @@ const cases: Case[] = [
       ['deleteManual', 'DELETE', '/api/transactions/1', (s) => s.deleteManual(1)],
       ['replace', 'POST', '/api/transactions/replace', (s) => s.replace(any)],
       ['notSame', 'POST', '/api/transactions/not-same', (s) => s.notSame(any)],
-      ['setOffset', 'PUT', '/api/transactions/1/offset', (s) => s.setOffset(1, 2)],
+      [
+        'setOffset',
+        'PUT',
+        '/api/transactions/1/offset',
+        (s) => s.setOffset(1, [{ purchaseId: 2, amount: 10 }]),
+      ],
       ['setShare', 'PUT', '/api/transactions/1/share', (s) => s.setShare(1, null)],
     ] as [string, string, string, (s: TransactionsStore) => Observable<unknown>][]
   ).map(([name, method, url, call]): Case => ({

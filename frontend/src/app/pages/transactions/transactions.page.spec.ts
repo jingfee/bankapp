@@ -49,6 +49,7 @@ describe('TransactionsPage', () => {
     share: { option: 'me', percent: 100, source: 'default' },
     ownerPart: -10,
     paidBy: 'owner',
+    offsetCount: 0,
     ...overrides,
   });
 
@@ -413,6 +414,21 @@ describe('TransactionsPage', () => {
       const sub = page.querySelector('[data-subcategory]') as HTMLElement;
       expect(sub.textContent?.trim()).toBe('Okategoriserad');
       expect(sub.classList.contains('italic')).toBe(true);
+    });
+
+    it('shows a refund offset against several purchases as Flera kategorier, with no category icon', async () => {
+      const { page } = await render(
+        response([transaction(1, { amount: { amount: 500, currency: 'SEK' }, offsetCount: 3 })]),
+      );
+
+      expect(page.querySelector('[data-subcategory]')?.textContent?.trim()).toBe(
+        'Flera kategorier',
+      );
+      expect(page.querySelector('[data-offset-count]')?.textContent?.trim()).toBe(
+        'Kvittad mot 3 köp',
+      );
+      expect(page.querySelector('[data-several]')).not.toBeNull();
+      expect(page.querySelector('[data-uncategorised]')).toBeNull();
     });
 
     it('keeps Reserverad, 50/50 and Gissad on one line, in that fixed group', async () => {

@@ -585,7 +585,7 @@ interface SharedRow {
       }
       <ng-template #itemList let-items>
         <ul class="flex flex-col divide-y divide-line">
-          @for (item of items; track item.transactionId) {
+          @for (item of items; track $index) {
             <li data-item>
               <a
                 [routerLink]="['/transaktioner', item.transactionId]"

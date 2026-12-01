@@ -294,6 +294,26 @@ describe('kvitta a refund against its purchase', () => {
       ]);
     });
 
+    it('lists the refund once in a drill-down where two of its purchases share the subcategory', async () => {
+      const { hotel, taxi, refund } = expenses();
+      const ride = store(-200, '2026-11-14', 'Taxi Göteborg', {
+        subcategory: 'Taxi',
+        confirmed: true,
+      });
+      await link(refund, [hotel, 1000], [taxi, 300], [ride, 150]).expect(200);
+
+      const body = (
+        await api(app).get('/api/overview/transactions').query({ month: '2026-11' }).expect(200)
+      ).body as { transactions: { id: number; amount: { amount: number } }[] };
+      expect(body.transactions.map((t) => [t.id, t.amount.amount])).toEqual([
+        [refund, 1000],
+        [refund, 450],
+        [ride, -200],
+        [taxi, -500],
+        [hotel, -1000],
+      ]);
+    });
+
     it('shows each purchase with its offset amount and subcategory, and Flera kategorier in lists', async () => {
       const { hotel, taxi, refund } = expenses();
 

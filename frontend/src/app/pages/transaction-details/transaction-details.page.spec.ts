@@ -61,7 +61,7 @@ describe('TransactionDetailsPage', () => {
     remittanceInformation: [],
     referenceNumber: null,
     note: null,
-    offsets: null,
+    offsets: [],
     refunds: [],
     netAmount: null,
     raw: '{"a":1}',
@@ -298,12 +298,18 @@ describe('TransactionDetailsPage', () => {
         details({
           amount: { amount: 50, currency: 'SEK' },
           share: { option: 'half', percent: 50, source: 'purchase' },
-          offsets: {
-            id: 3,
-            description: 'Kläder',
-            amount: { amount: -200, currency: 'SEK' },
-            date: '2026-11-01',
-          } as TransactionDetails['offsets'],
+          offsets: [
+            {
+              purchase: {
+                id: 3,
+                description: 'Kläder',
+                amount: { amount: -200, currency: 'SEK' },
+                date: '2026-11-01',
+              },
+              amount: { amount: 50, currency: 'SEK' },
+              category: null,
+            },
+          ],
         }),
       );
 
@@ -521,59 +527,182 @@ describe('TransactionDetailsPage', () => {
       amount: { amount: -500, currency: 'SEK' },
       date: '2026-11-10',
     };
+    const taxi = {
+      id: 4,
+      description: 'Taxi',
+      amount: { amount: -300, currency: 'SEK' },
+      date: '2026-11-12',
+    };
     const refund = {
       id: 8,
       description: 'Zalando retur',
       amount: { amount: 200, currency: 'SEK' },
       date: '2026-12-05',
     };
+    const sek = (amount: number) => ({ amount, currency: 'SEK' });
+    const offsetsOf = (...parts: [typeof purchase, number][]): TransactionDetails['offsets'] =>
+      parts.map(([p, amount]) => ({ purchase: p, amount: sek(amount), category: null }));
+    const candidate = (p: typeof purchase, remaining = -p.amount.amount) => ({
+      ...details(),
+      ...p,
+      offsetCount: 0,
+      remaining,
+    });
+    const click = (selector: string) =>
+      (document.querySelector(selector) as HTMLButtonElement).click();
+    const saveButton = () => document.querySelector('[data-offset-save]') as HTMLButtonElement;
+    const amountInput = (id: number) =>
+      document.querySelector(`[data-offset-input="${id}"]`) as HTMLInputElement;
 
-    it('shows a purchase’s refunds and its net amount', async () => {
+    async function openSheet(t: TransactionDetails, candidates = [candidate(purchase)]) {
+      const rendered = await render(t);
+      store.responses['offsetCandidates'] = { transactions: candidates };
+      (
+        rendered.page.querySelector('[data-offset-toggle], [data-edit-offset]') as HTMLButtonElement
+      ).click();
+      await rendered.fixture.whenStable();
+      return rendered;
+    }
+
+    it('shows a purchase’s refunds at their offset amounts and its net amount', async () => {
       const { page } = await render(
-        details({ refunds: [refund], netAmount: { amount: -300, currency: 'SEK' } }),
+        details({
+          refunds: [{ refund, amount: sek(150) }],
+          netAmount: { amount: -350, currency: 'SEK' },
+        }),
       );
 
       expect(page.querySelector('[data-refund="8"]')?.getAttribute('href')).toBe(
         '/transaktioner/8',
       );
-      expect(page.querySelector('[data-net-amount]')?.textContent?.trim()).toMatch(/^−300,00\skr$/);
+      expect(page.querySelector('[data-refund="8"]')?.textContent).toMatch(/150,00\skr/);
+      expect(page.querySelector('[data-net-amount]')?.textContent?.trim()).toMatch(/^−350,00\skr$/);
       expect(page.querySelector('[data-offset-picker]')).toBeNull();
     });
 
     it('shows the purchase a refund is offset against, without a way to change its category', async () => {
-      const { page } = await render(details({ amount: refund.amount, offsets: purchase }));
+      const { page } = await render(
+        details({ amount: refund.amount, offsets: offsetsOf([purchase, 200]) }),
+      );
 
-      expect(page.querySelector('[data-offsets-purchase]')?.getAttribute('href')).toBe(
+      expect(page.querySelector('[data-offsets-purchase="3"]')?.getAttribute('href')).toBe(
         '/transaktioner/3',
       );
       expect(page.querySelector('[data-category-button]')).toBeNull();
       expect(page.querySelector('[data-remove-category]')).toBeNull();
     });
 
-    it('offers suggestions on a money-in transaction and links the chosen purchase', async () => {
-      const rendered = await render(details({ amount: refund.amount }));
-      store.responses['offsetCandidates'] = {
-        transactions: [{ ...details(), id: 3, description: 'Zalando', date: '2026-11-10' }],
-      };
+    it('shows each purchase of a refund offset against several, as Flera kategorier', async () => {
+      const { page } = await render(
+        details({
+          amount: sek(500),
+          ownerPart: 350,
+          offsets: offsetsOf([purchase, 200], [taxi, 300]),
+        }),
+      );
 
-      (rendered.page.querySelector('[data-offset-toggle]') as HTMLButtonElement).click();
-      await rendered.fixture.whenStable();
+      expect(
+        page.querySelector('[data-category-name]')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toBe('Flera kategorier');
+      expect(page.querySelector('[data-offsets] h2')?.textContent?.trim()).toBe(
+        'Kvittad mot 2 köp',
+      );
+      expect(
+        [...page.querySelectorAll('[data-offset-amount]')].map((e) => e.textContent?.trim()),
+      ).toEqual([expect.stringMatching(/^200,00\skr$/), expect.stringMatching(/^300,00\skr$/)]);
+      expect(page.querySelector('[data-share-purchases]')).not.toBeNull();
+      expect(page.querySelectorAll('button[data-share]')).toHaveLength(0);
+    });
+
+    it('offers suggestions on a money-in transaction and saves the chosen purchase at the full refund', async () => {
+      const rendered = await openSheet(details({ amount: refund.amount }));
       expect(callsTo('offsetCandidates')).toEqual([[5, '']]);
+      expect(saveButton().disabled).toBe(true);
 
-      store.responses['setOffset'] = details({ amount: refund.amount, offsets: purchase });
-      (document.querySelector('[data-offset-candidate="3"]') as HTMLButtonElement).click();
-      expect(callsTo('setOffset')).toEqual([[5, 3]]);
+      click('[data-offset-candidate="3"]');
+      rendered.fixture.detectChanges();
+      expect(amountInput(3).value).toBe('200');
+      expect(saveButton().disabled).toBe(false);
+
+      store.responses['setOffset'] = details({
+        amount: refund.amount,
+        offsets: offsetsOf([purchase, 200]),
+      });
+      saveButton().click();
+      expect(callsTo('setOffset')).toEqual([[5, [{ purchaseId: 3, amount: 200 }]]]);
       await rendered.fixture.whenStable();
 
-      expect(rendered.page.querySelector('[data-offsets-purchase]')).not.toBeNull();
+      expect(rendered.page.querySelector('[data-offsets-purchase="3"]')).not.toBeNull();
       expect(TestBed.inject(ToastService).message()).toBe('Kvittningen sparades');
     });
 
+    it('divides a refund over several purchases, saving only when the amounts add up', async () => {
+      const rendered = await openSheet(details({ amount: sek(450) }), [
+        candidate(purchase, 150),
+        candidate(taxi),
+      ]);
+
+      click('[data-offset-candidate="3"]');
+      click('[data-offset-candidate="4"]');
+      rendered.fixture.detectChanges();
+      expect([amountInput(3).value, amountInput(4).value]).toEqual(['150', '300']);
+      expect(saveButton().disabled).toBe(false);
+
+      amountInput(4).value = '250';
+      amountInput(4).dispatchEvent(new Event('input'));
+      rendered.fixture.detectChanges();
+      expect(document.querySelector('[data-offset-left]')?.textContent?.trim()).toMatch(
+        /^50,00\skr$/,
+      );
+      expect(saveButton().disabled).toBe(true);
+
+      amountInput(3).value = '200';
+      amountInput(3).dispatchEvent(new Event('input'));
+      rendered.fixture.detectChanges();
+      expect(document.querySelector('[data-offset-over]')).not.toBeNull();
+      expect(saveButton().disabled).toBe(true);
+
+      click('[data-offset-candidate="3"]'); // unticked: its amount is not divided anew
+      rendered.fixture.detectChanges();
+      expect(amountInput(3)).toBeNull();
+      expect(amountInput(4).value).toBe('250');
+      expect(saveButton().disabled).toBe(true);
+    });
+
+    it('edits an existing offset with its current amounts', async () => {
+      const rendered = await openSheet(
+        details({ amount: sek(500), offsets: offsetsOf([purchase, 200], [taxi, 300]) }),
+        [candidate(taxi), candidate(purchase, 200)],
+      );
+
+      expect([amountInput(3).value, amountInput(4).value]).toEqual(['200', '300']);
+      amountInput(3).value = '250';
+      amountInput(3).dispatchEvent(new Event('input'));
+      amountInput(4).value = '250';
+      amountInput(4).dispatchEvent(new Event('input'));
+      rendered.fixture.detectChanges();
+      expect(document.querySelector('[data-offset-over]')).not.toBeNull();
+
+      amountInput(3).value = '200';
+      amountInput(3).dispatchEvent(new Event('input'));
+      amountInput(4).value = '300';
+      amountInput(4).dispatchEvent(new Event('input'));
+      rendered.fixture.detectChanges();
+      store.responses['setOffset'] = details({ amount: sek(500) });
+      saveButton().click();
+      expect(callsTo('setOffset')).toEqual([
+        [
+          5,
+          [
+            { purchaseId: 3, amount: 200 },
+            { purchaseId: 4, amount: 300 },
+          ],
+        ],
+      ]);
+    });
+
     it('searches for any purchase', async () => {
-      const rendered = await render(details({ amount: refund.amount }));
-      store.responses['offsetCandidates'] = { transactions: [] };
-      (rendered.page.querySelector('[data-offset-toggle]') as HTMLButtonElement).click();
-      await rendered.fixture.whenStable();
+      const rendered = await openSheet(details({ amount: refund.amount }), []);
 
       const input = document.querySelector('[data-offset-search]') as HTMLInputElement;
       input.value = 'zal';
@@ -589,12 +718,14 @@ describe('TransactionDetailsPage', () => {
       );
     });
 
-    it('removes a link', async () => {
-      const rendered = await render(details({ amount: refund.amount, offsets: purchase }));
+    it('removes the offset', async () => {
+      const rendered = await render(
+        details({ amount: refund.amount, offsets: offsetsOf([purchase, 200]) }),
+      );
       store.responses['setOffset'] = details({ amount: refund.amount });
 
       (rendered.page.querySelector('[data-remove-offset]') as HTMLButtonElement).click();
-      expect(callsTo('setOffset')).toEqual([[5, null]]);
+      expect(callsTo('setOffset')).toEqual([[5, []]]);
       await rendered.fixture.whenStable();
 
       expect(rendered.page.querySelector('[data-offsets]')).toBeNull();

@@ -4,7 +4,8 @@ import { CategoryIconComponent } from './category-icon';
 
 /**
  * What a transaction is categorised as, at a glance: its subcategory's icon, with a "?" badge
- * while it is only a guess, or striped placeholder when it is uncategorised. A pending
+ * while it is only a guess, a plain neutral one for a refund offset against several purchases,
+ * or striped placeholder when it is uncategorised. A pending
  * transaction gets a dashed outline either way.
  */
 @Component({
@@ -23,6 +24,15 @@ import { CategoryIconComponent } from './category-icon';
         [size]="size()"
         [label]="c.confirmed ? c.subcategory.name : c.subcategory.name + ' (gissad)'"
       />
+    } @else if (several()) {
+      <span
+        data-several
+        role="img"
+        aria-label="Flera kategorier"
+        class="category-icon category-icon-several"
+        [class.category-icon-pending]="pending()"
+        [style.--size.px]="size()"
+      ></span>
     } @else {
       <span
         data-uncategorised
@@ -39,5 +49,7 @@ import { CategoryIconComponent } from './category-icon';
 export class TransactionCategoryBadge {
   readonly category = input.required<TransactionCategory | null>();
   readonly pending = input(false);
+  /** A refund offset against several purchases, which has their categories rather than one of its own. */
+  readonly several = input(false);
   readonly size = input<18 | 28 | 36 | 40 | 60>(40);
 }

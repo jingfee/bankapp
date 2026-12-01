@@ -13,6 +13,7 @@ import {
 import type {
   ManualTransactionRequest,
   Money,
+  OffsetAmountRequest,
   OffsetCandidatesResponse,
   ReplacementRequest,
   SetTransactionCategoryRequest,
@@ -124,8 +125,8 @@ export abstract class TransactionsStore {
     id: number,
     subcategoryId: number | null,
   ): Observable<TransactionCategoryResponse>;
-  /** Offsets (kvittar) a refund against a purchase, or removes the link with null. */
-  abstract setOffset(id: number, purchaseId: number | null): Observable<TransactionDetails>;
+  /** Offsets (kvittar) a refund against purchases at these offset amounts; none removes the offset. */
+  abstract setOffset(id: number, offsets: OffsetAmountRequest[]): Observable<TransactionDetails>;
   /** Sets the transaction's own share, or removes it with null so the inherited one applies. */
   abstract setShare(id: number, share: ShareOption | null): Observable<TransactionDetails>;
 }
@@ -402,8 +403,8 @@ export class HttpTransactionsStore extends TransactionsStore {
       );
   }
 
-  setOffset(id: number, purchaseId: number | null): Observable<TransactionDetails> {
-    const body: SetTransactionOffsetRequest = { purchaseId };
+  setOffset(id: number, offsets: OffsetAmountRequest[]): Observable<TransactionDetails> {
+    const body: SetTransactionOffsetRequest = { offsets };
     return this.http
       .put<TransactionDetails>(`/api/transactions/${id}/offset`, body)
       .pipe(tap(() => this.invalidation.fire('transactions')));

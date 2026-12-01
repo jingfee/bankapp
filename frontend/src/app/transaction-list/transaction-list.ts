@@ -61,6 +61,7 @@ interface DayGroup {
                 <app-transaction-category-badge
                   class="mt-0.5 shrink-0"
                   [category]="transaction.category"
+                  [several]="several(transaction)"
                   [pending]="pending"
                   [size]="36"
                 />
@@ -84,6 +85,10 @@ interface DayGroup {
                         class="sm:shrink-0"
                         [style.color]="tint(c.category.colour)"
                         >{{ c.subcategory.name }}</span
+                      >
+                    } @else if (several(transaction)) {
+                      <span data-subcategory class="pill pill-neutral sm:shrink-0"
+                        >Flera kategorier</span
                       >
                     } @else {
                       <span data-subcategory class="text-muted italic sm:shrink-0"
@@ -109,6 +114,11 @@ interface DayGroup {
                         }
                         @if (transaction.category && !transaction.category.confirmed) {
                           <span data-guess-pill class="pill pill-guess">Gissad</span>
+                        }
+                        @if (several(transaction)) {
+                          <span data-offset-count class="pill pill-neutral"
+                            >Kvittad mot {{ transaction.offsetCount }} köp</span
+                          >
                         }
                         @if (pending) {
                           <span data-pending-pill class="pill pill-pending">Reserverad</span>
@@ -136,6 +146,14 @@ export class TransactionList {
   readonly transactions = input.required<Transaction[]>();
   /** For a list nested inside another card: its day cards sit on a lighter surface, not a second card. */
   readonly compact = input(false);
+
+  /**
+   * A refund offset against several purchases, as a whole: it has their categories rather than
+   * one of its own (ADR 0019). In a drill-down it is one offset amount, with its purchase's.
+   */
+  protected several(transaction: Transaction): boolean {
+    return transaction.offsetCount > 1 && transaction.category === null;
+  }
   /**
    * Adds *din del* (`owner`, Min andel) or *partnerns del* (`partner`, Partnerns andel) under the
    * real amount of shared transactions.

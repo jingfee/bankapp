@@ -3,6 +3,7 @@ import { type Signal, computed, effect, signal } from '@angular/core';
 import type {
   ManualTransactionRequest,
   Money,
+  OffsetAmountRequest,
   OffsetCandidatesResponse,
   ReplacementRequest,
   ShareOption,
@@ -130,8 +131,8 @@ export class FakeTransactionsStore extends TransactionsStore {
   setCategory(id: number, subcategoryId: number | null): Observable<TransactionCategoryResponse> {
     return this.recorder.reply('setCategory', id, subcategoryId);
   }
-  setOffset(id: number, purchaseId: number | null): Observable<TransactionDetails> {
-    return this.recorder.reply('setOffset', id, purchaseId);
+  setOffset(id: number, offsets: OffsetAmountRequest[]): Observable<TransactionDetails> {
+    return this.recorder.reply('setOffset', id, offsets);
   }
   setShare(id: number, share: ShareOption | null): Observable<TransactionDetails> {
     return this.recorder.reply('setShare', id, share);

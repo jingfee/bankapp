@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, type SQL } from 'drizzle-orm';
 import type {
   OverviewCategory,
   OverviewResponse,
   OverviewTotals,
   OverviewTransactionsResponse,
   OverviewView,
+  Transaction,
 } from '@bankapp/shared';
 import { daysInMonth, shiftMonth } from '../calendar';
 import { CLOCK, type Clock } from '../clock';
@@ -13,7 +14,7 @@ import type { AppDatabase } from '../db/database';
 import { DATABASE } from '../db/database.module';
 import { categories, subcategories, transactions } from '../db/schema';
 import { roundOre } from '../transactions/owners-part';
-import { queryTransactions, toListed } from '../transactions/query';
+import { purchases, queryTransactions, toListed } from '../transactions/query';
 import { WELL_KNOWN_SUBCATEGORIES } from '../well-known-subcategories';
 
 /**
@@ -83,27 +84,46 @@ export class OverviewService {
    * its offset amount against the subcategory's purchases only.
    */
   listForSubcategory(month: string, subcategoryId: number): OverviewTransactionsResponse {
-    return {
-      transactions: queryTransactions(this.db, {
-        ...countedIn(month),
-        where: eq(subcategories.id, subcategoryId),
-        orderBy: [desc(transactions.date), desc(transactions.id)],
-      }).map(toListed),
-    };
+    return { transactions: this.drillDown(month, eq(subcategories.id, subcategoryId)) };
   }
 
   /**
    * Every categorised transaction in `month`, newest first: each subcategory's drill-down at once.
-   * A refund offset against several purchases is listed once per offset amount.
+   * A refund offset against several purchases is listed once per subcategory, at its offset
+   * amounts there.
    */
   listForMonth(month: string): OverviewTransactionsResponse {
-    return {
-      transactions: queryTransactions(this.db, {
-        ...countedIn(month),
-        where: isNotNull(subcategories.id),
-        orderBy: [desc(transactions.date), desc(transactions.id)],
-      }).map(toListed),
-    };
+    return { transactions: this.drillDown(month, isNotNull(subcategories.id)) };
+  }
+
+  /** The rows of `month` that meet `where`, newest first, a refund's offset amounts under one subcategory added up. */
+  private drillDown(month: string, where: SQL): Transaction[] {
+    const merged = new Map<string, Transaction>();
+    const rows = queryTransactions(this.db, {
+      ...countedIn(month),
+      where,
+      orderBy: [
+        desc(transactions.date),
+        desc(transactions.id),
+        asc(purchases.date),
+        asc(purchases.id),
+      ],
+    });
+    for (const row of rows.map(toListed)) {
+      const key = `${row.id}:${row.category?.subcategory.id}`;
+      const seen = merged.get(key);
+      merged.set(
+        key,
+        seen === undefined
+          ? row
+          : {
+              ...seen,
+              amount: { ...seen.amount, amount: roundOre(seen.amount.amount + row.amount.amount) },
+              ownerPart: roundOre(seen.ownerPart + row.ownerPart),
+            },
+      );
+    }
+    return [...merged.values()];
   }
 
   private summarise(
