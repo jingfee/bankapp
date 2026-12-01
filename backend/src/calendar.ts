@@ -56,13 +56,6 @@ export function daysInMonth(month: string): number {
   return Number(monthEnd(month).slice(8, 10));
 }
 
-/** Whole days from the last day of `month` to `today` (negative while the month is running). */
-export function endedDaysAgo(month: string, today: string): number {
-  return Math.round(
-    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${monthEnd(month)}T00:00:00Z`)) / DAY_MS,
-  );
-}
-
 /** `day` (`YYYY-MM-DD`) moved by whole months, clamped to the last day of a shorter month. */
 export function addMonths(day: string, months: number): string {
   const date = Number(day.slice(8, 10));

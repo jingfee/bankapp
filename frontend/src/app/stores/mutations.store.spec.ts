@@ -74,15 +74,12 @@ const cases: Case[] = [
   ...(
     [
       ['setBalance', 'POST', '/api/settlement/balance-settings', (s) => s.setBalance(any)],
-      ['close', 'POST', '/api/settlement/close', (s) => s.close(any)],
-      ['undoClose', 'POST', '/api/settlement/undo-close', (s) => s.undoClose()],
       [
         'saveReport',
         'POST',
         '/api/settlement/periods/2026-10/report',
         (s) => s.saveReport('2026-10'),
       ],
-      ['setOpenMonth', 'PUT', '/api/settlement/month', (s) => s.setOpenMonth(any)],
     ] as [string, string, string, (s: SettlementStore) => Observable<unknown>][]
   ).map(([name, method, url, call]): Case => ({
     name: `SettlementStore.${name}`,
@@ -326,8 +323,8 @@ describe('what the owner would see after a mutation (#201)', () => {
 
   it('a settlement change leaves the kept list and the review count alone', () => {
     leaveList(http);
-    TestBed.inject(SettlementStore).undoClose().subscribe();
-    http.expectOne('/api/settlement/undo-close').flush({});
+    TestBed.inject(SettlementStore).saveReport('2026-10').subscribe();
+    http.expectOne('/api/settlement/periods/2026-10/report').flush({});
     http.expectNone('/api/transactions/review/count');
     expect(comesBackToKeptList(http)).toBe(true);
   });

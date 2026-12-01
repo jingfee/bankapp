@@ -42,15 +42,13 @@ export interface SettlementPayment {
   amount: number;
 }
 
-/** A named month the owner closes by hand (ADR 0014). */
+/** A calendar month of the settlement balance's history (ADR 0020). */
 export interface SettlementPeriod {
-  /** `YYYY-MM`; kept until the period is closed, however late that is. */
+  /** `YYYY-MM`. */
   month: string;
-  /** The last day belonging to the period, or null for the open period. */
-  closedThrough: string | null;
-  /** The first day of the period: the day after the previous close; null for the first period. */
-  startsOn: string | null;
-  /** Closed periods only: whether the Excel report is saved on disk; null for the open period. */
+  /** Whether it is the current month (_pågående_): its carried-out balance is the live one. */
+  current: boolean;
+  /** Past months only: whether the Excel report is saved on disk; null for the current month. */
   reportSaved: boolean | null;
   /** The balance when the period began. */
   carriedIn: number;
@@ -62,10 +60,8 @@ export interface SettlementPeriod {
   payments: SettlementPayment[];
   /** What the settlements in the period paid in total. */
   paid: number;
-  /** The balance when the period ended; for the open period, the settlement balance now. */
+  /** The balance when the month ended; for the current month, the settlement balance now. */
   carriedOut: number;
-  /** Open period only: its month ended 7 or more days ago and it is still not closed. */
-  overdue: boolean;
 }
 
 /**
@@ -96,18 +92,4 @@ export interface SettlementBalanceResponse {
 export interface SetBalanceSettingRequest {
   amount: number;
   asOf?: string;
-}
-
-/** Request body of `POST /api/settlement/close`. */
-export interface CloseMonthRequest {
-  /** The last day belonging to the closed period; not before the previous close, not after today. */
-  closedThrough: string;
-  /** `YYYY-MM`: the month of the period the close opens; later than the closed month. */
-  nextMonth: string;
-}
-
-/** Request body of `PUT /api/settlement/month`. */
-export interface SetOpenMonthRequest {
-  /** `YYYY-MM`: later than the latest closed period's month. */
-  month: string;
 }

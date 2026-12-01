@@ -7,11 +7,9 @@ import type {
   SettlementPeriod,
   SettlementResponse,
 } from '@bankapp/shared';
-import { endedDaysAgo, isDay, isMonth, nextDay } from '../calendar';
+import { monthOfDay, nextMonth } from '../calendar';
 import { WELL_KNOWN_SUBCATEGORIES } from '../well-known-subcategories';
-import { InvalidInput, NoCloseToUndo } from '../domain-errors';
 import { ownerPart, roundOre } from '../transactions/owners-part';
-import type { CloseMonthRequest } from '@bankapp/shared';
 
 /** A balance setting as made; `id` orders them by when they were made. */
 export interface ReplaySetting {
@@ -41,16 +39,9 @@ export interface ReplayTransaction {
   colour: CategoryColour | null;
 }
 
-/** A `settlement_months` row: the last has no `closedThrough` and is the open period. */
-export interface PeriodRow {
-  month: string;
-  closedThrough: string | null;
-}
-
 export interface ReplayInput {
   settings: ReplaySetting[];
   transactions: ReplayTransaction[];
-  periods: PeriodRow[];
   today: string;
 }
 
@@ -63,9 +54,6 @@ export interface SettlementReplay extends Omit<SettlementResponse, 'periods'> {
 
 /** What a manual transaction shows where an account's name would be. */
 export const MANUAL_ACCOUNT_NAME = 'Manuell';
-
-/** The open month ended this many days ago, or more: the owner is reminded to close it. */
-const OVERDUE_AFTER_DAYS = 7;
 
 /** What the replay of one transaction or setting needs: where it falls and what it adds to the balance. */
 interface Event {
@@ -81,16 +69,15 @@ interface Event {
 
 /**
  * The settlement balance, its periods (newest first) and every balance setting (newest first),
- * replayed from the facts (ADRs 0008, 0014). With no period rows it acts as if one open period
- * existed, named after `today`'s month.
+ * replayed from the facts (ADRs 0008, 0020). A period is the calendar month of each date, from the
+ * first setting's month to `today`'s, which is the current one; anything dated later counts in it.
  */
 export function replaySettlement(input: ReplayInput): SettlementReplay {
   const { today } = input;
   const made = input.settings.toSorted((a, b) => a.id - b.id);
   if (made.length === 0) return { balance: null, periods: [], balanceSettings: [] };
   const settings = effectiveSettings(made);
-  const rows =
-    input.periods.length > 0 ? input.periods : [{ month: today.slice(0, 7), closedThrough: null }];
+  const currentMonth = monthOfDay(today);
 
   const events: Event[] = settings.map((setting) => ({
     date: setting.asOf,
@@ -106,22 +93,16 @@ export function replaySettlement(input: ReplayInput): SettlementReplay {
   events.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order || a.id - b.id);
 
   let running: number | null = null;
-  let index = 0;
-  let period = emptyPeriod(rows[0]!, 0, today, null);
+  let period = emptyPeriod(monthOfDay(settings[0]!.asOf), 0, currentMonth);
   const built: ReplayPeriod[] = [];
-  /** Ends the current period and starts the next one, which carries the balance on. */
-  const closeCurrent = () => {
+  /** Ends the current period and starts the next month's, which carries the balance on. */
+  const nextPeriod = () => {
     built.push({ ...period, carriedOut: running ?? 0 });
-    index += 1;
-    period = emptyPeriod(rows[index]!, running ?? 0, today, rows[index - 1]!.closedThrough);
-  };
-  /** Moves on past every closed period that ended before `date`. */
-  const advanceTo = (date: string) => {
-    while (rows[index]!.closedThrough !== null && date > rows[index]!.closedThrough!)
-      closeCurrent();
+    period = emptyPeriod(nextMonth(period.month), running ?? 0, currentMonth);
   };
   for (const event of events) {
-    advanceTo(event.date);
+    const month = monthOfDay(event.date);
+    while (period.month < month && period.month < currentMonth) nextPeriod();
     if (event.setting) {
       running = event.setting.amount;
       period.balanceSettings.push(event.setting);
@@ -141,7 +122,7 @@ export function replaySettlement(input: ReplayInput): SettlementReplay {
     });
     period.paid = roundOre(period.paid + event.paid);
   }
-  while (index < rows.length - 1) closeCurrent();
+  while (period.month < currentMonth) nextPeriod();
   built.push({ ...period, carriedOut: running! });
   return {
     balance: running,
@@ -192,23 +173,16 @@ function movesBalance(kind: string | null, subcategoryName: string | null): bool
   return kind !== 'transfer' || subcategoryName === WELL_KNOWN_SUBCATEGORIES.settlement.name;
 }
 
-function emptyPeriod(
-  row: PeriodRow,
-  carriedIn: number,
-  today: string,
-  previousClosedThrough: string | null,
-): ReplayPeriod {
+function emptyPeriod(month: string, carriedIn: number, currentMonth: string): ReplayPeriod {
   return {
-    month: row.month,
-    closedThrough: row.closedThrough,
-    startsOn: previousClosedThrough === null ? null : nextDay(previousClosedThrough),
+    month,
+    current: month === currentMonth,
     carriedIn,
     balanceSettings: [],
     items: [],
     payments: [],
     paid: 0,
     carriedOut: carriedIn,
-    overdue: row.closedThrough === null && endedDaysAgo(row.month, today) >= OVERDUE_AFTER_DAYS,
   };
 }
 
@@ -217,53 +191,4 @@ function effectiveSettings(inOrderMade: ReplaySetting[]): ReplaySetting[] {
   let kept: ReplaySetting[] = [];
   for (const setting of inOrderMade) kept = [...kept.filter((s) => s.asOf < setting.asOf), setting];
   return kept;
-}
-
-/**
- * The periods oldest first; the last is the open one. With no rows the open period is virtual,
- * named after `today`'s month.
- */
-function rowsOrVirtual(periods: PeriodRow[], today: string): PeriodRow[] {
-  return periods.length > 0 ? periods : [{ month: today.slice(0, 7), closedThrough: null }];
-}
-
-/** Checks a request to close the open period; returns it narrowed to what it must hold (_Avsluta månad_). */
-export function checkClose(
-  periods: PeriodRow[],
-  request: Partial<CloseMonthRequest> | undefined,
-  today: string,
-): CloseMonthRequest {
-  const { closedThrough, nextMonth } = request ?? {};
-  if (typeof closedThrough !== 'string' || !isDay(closedThrough)) {
-    throw new InvalidInput('closedThrough must be a day as YYYY-MM-DD');
-  }
-  if (typeof nextMonth !== 'string' || !isMonth(nextMonth)) {
-    throw new InvalidInput('nextMonth must be a month as YYYY-MM');
-  }
-  if (closedThrough > today) throw new InvalidInput('closedThrough cannot be in the future');
-  const rows = rowsOrVirtual(periods, today);
-  const previous = rows.at(-2)?.closedThrough;
-  if (previous && closedThrough < previous) {
-    throw new InvalidInput(`closedThrough cannot be before the previous close, ${previous}`);
-  }
-  const openMonth = rows.at(-1)!.month;
-  if (nextMonth <= openMonth) throw new InvalidInput(`nextMonth must be later than ${openMonth}`);
-  return { closedThrough, nextMonth };
-}
-
-/** Checks a new month for the open period: months strictly increase from one period to the next. */
-export function checkOpenMonth(periods: PeriodRow[], month: unknown): string {
-  if (typeof month !== 'string' || !isMonth(month)) {
-    throw new InvalidInput('month must be a month as YYYY-MM');
-  }
-  const previous = periods.at(-2);
-  if (previous && month <= previous.month) {
-    throw new InvalidInput(`month must be later than ${previous.month}`);
-  }
-  return month;
-}
-
-/** Only a period that has been closed can be reopened. */
-export function checkUndoClose(periods: PeriodRow[]): void {
-  if (periods.length < 2) throw new NoCloseToUndo();
 }

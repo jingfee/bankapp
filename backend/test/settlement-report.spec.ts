@@ -8,6 +8,7 @@ import { createApp } from '../src/app';
 import type { AppDatabase } from '../src/db/database';
 import { DATABASE } from '../src/db/database.module';
 import { accounts, connections, transactions } from '../src/db/schema';
+import { SettlementService } from '../src/settlement/settlement.service';
 import { FakeEnableBankingClient, testConfig, api } from './support';
 
 const REPORT = '2026-10 Avräkning oktober 2026.xlsx';
@@ -76,8 +77,10 @@ describe('the settlement report', () => {
     categoryConfirmed: true,
   });
 
-  const close = (closedThrough = '2026-10-31', nextMonth = '2026-11') =>
-    api(app).post('/api/settlement/close').send({ closedThrough, nextMonth });
+  /** What runs after each scheduled sync; today is 2026-11-15, so it writes October. */
+  const writePrevious = () => app.get(SettlementService).writePreviousMonthReport();
+  const get = async () =>
+    (await api(app).get('/api/settlement').expect(200)).body as SettlementResponse;
   const file = () => join(reportsDir, '2026', REPORT);
 
   /** Opens October with a balance of 100 kr, a 50/50 purchase, a pending one and a settlement. */
@@ -86,7 +89,6 @@ describe('the settlement report', () => {
       .post('/api/settlement/balance-settings')
       .send({ amount: 100, asOf: '2026-10-01' })
       .expect(201);
-    await api(app).put('/api/settlement/month').send({ month: '2026-10' }).expect(200);
     store(-1000, '2026-10-05', { description: 'ICA', ...inCategory('Livsmedel') });
     store(-500, '2026-10-12', { status: 'pending', description: 'Biograf' });
     store(300, '2026-10-20', { description: 'Swish', ...inCategory('Avräkning delade utgifter') });
@@ -98,10 +100,10 @@ describe('the settlement report', () => {
     return workbook;
   }
 
-  it('is written when a month closes, with three sheets that match the Delat page', async () => {
+  it('is written for the previous month, with three sheets that match the Delat page', async () => {
     await fillOctober();
-    const closed = (await close().expect(201)).body as SettlementResponse;
-    const period = closed.periods.find((p) => p.month === '2026-10')!;
+    await writePrevious();
+    const period = (await get()).periods.find((p) => p.month === '2026-10')!;
     expect(period.reportSaved).toBe(true);
 
     const workbook = await read();
@@ -119,6 +121,7 @@ describe('the settlement report', () => {
       }),
     );
     expect(values.get('Månad')).toBe('Oktober 2026');
+    expect(values.get('Första dag')).toEqual(new Date('2026-10-01T00:00:00Z'));
     expect(values.get('Sista dag')).toEqual(new Date('2026-10-31T00:00:00Z'));
     expect(values.get('Ingående saldo')).toBe(period.carriedIn);
     expect(values.get('Utgående saldo')).toBe(period.carriedOut);
@@ -155,19 +158,17 @@ describe('the settlement report', () => {
 
   it('is saved nowhere else than the year folder and leaves no partial file', async () => {
     await fillOctober();
-    await close().expect(201);
+    await writePrevious();
     expect(readdirSync(reportsDir)).toEqual(['2026']);
     expect(readdirSync(join(reportsDir, '2026'))).toEqual([REPORT]);
     expect(statSync(file()).mode & 0o077).toBe(0);
   });
 
-  it('does not stop the close when it cannot be saved, and can be saved again', async () => {
+  it('never throws when it cannot be saved, and can be saved again', async () => {
     await fillOctober();
     writeFileSync(join(reportsDir, '2026'), 'in the way');
-    const closed = (await close().expect(201)).body as SettlementResponse;
-    const period = closed.periods.find((p) => p.month === '2026-10')!;
-    expect(period.closedThrough).toBe('2026-10-31');
-    expect(period.reportSaved).toBe(false);
+    await expect(writePrevious()).resolves.toBeUndefined();
+    expect((await get()).periods.find((p) => p.month === '2026-10')!.reportSaved).toBe(false);
 
     await api(app).post('/api/settlement/periods/2026-10/report').expect(500);
     rmSync(join(reportsDir, '2026'));
@@ -177,30 +178,55 @@ describe('the settlement report', () => {
     expect(existsSync(file())).toBe(true);
   });
 
-  it('is replaced with the current figures when saved again', async () => {
+  it('is replaced with the current figures each time, under the same name', async () => {
     await fillOctober();
-    await close().expect(201);
+    await writePrevious();
     store(-200, '2026-10-25', { description: 'Sen bokning', ...inCategory('Livsmedel') });
-    await api(app).post('/api/settlement/periods/2026-10/report').expect(201);
+    await writePrevious();
+    expect(readdirSync(join(reportsDir, '2026'))).toEqual([REPORT]);
     const rows = (await read()).getWorksheet('Transaktioner')!;
     expect(rows.rowCount).toBe(1 + 3 + 1);
     expect(rows.getRow(rows.rowCount).getCell(5).value).toBe(-1700);
   });
 
-  it('has no report to save again for the open period or an unknown month', async () => {
+  it('is replaced with the current figures when saved again', async () => {
     await fillOctober();
-    await close().expect(201);
-    await api(app).post('/api/settlement/periods/2026-11/report').expect(404);
-    await api(app).post('/api/settlement/periods/1999-01/report').expect(404);
+    await writePrevious();
+    store(-200, '2026-10-25', { description: 'Sen bokning', ...inCategory('Livsmedel') });
+    await api(app).post('/api/settlement/periods/2026-10/report').expect(201);
+    const rows = (await read()).getWorksheet('Transaktioner')!;
+    expect(rows.getRow(rows.rowCount).getCell(5).value).toBe(-1700);
   });
 
-  it('is deleted when the close is undone, and written anew by the next close', async () => {
+  it('has no report for the current month or an unknown month', async () => {
     await fillOctober();
-    await close().expect(201);
-    expect(existsSync(file())).toBe(true);
-    await api(app).post('/api/settlement/undo-close').expect(201);
-    expect(existsSync(file())).toBe(false);
-    await close().expect(201);
-    expect(existsSync(file())).toBe(true);
+    expect((await get()).periods.find((p) => p.month === '2026-11')!.reportSaved).toBeNull();
+    await api(app).post('/api/settlement/periods/2026-11/report').expect(404);
+    await api(app).post('/api/settlement/periods/1999-01/report').expect(404);
+    expect(existsSync(join(reportsDir, '2026'))).toBe(false);
+  });
+
+  it('writes nothing before the first balance setting, nor for a month before it', async () => {
+    await writePrevious();
+    await api(app)
+      .post('/api/settlement/balance-settings')
+      .send({ amount: 100, asOf: '2026-11-01' })
+      .expect(201);
+    await writePrevious();
+    expect(readdirSync(reportsDir)).toEqual([]);
+  });
+
+  it('rewrites only the previous month: older months change only when saved again', async () => {
+    await api(app)
+      .post('/api/settlement/balance-settings')
+      .send({ amount: 0, asOf: '2026-09-01' })
+      .expect(201);
+    await writePrevious();
+    expect(readdirSync(join(reportsDir, '2026'))).toEqual([REPORT]);
+    await api(app).post('/api/settlement/periods/2026-09/report').expect(201);
+    expect(readdirSync(join(reportsDir, '2026')).sort()).toEqual([
+      '2026-09 Avräkning september 2026.xlsx',
+      REPORT,
+    ]);
   });
 });

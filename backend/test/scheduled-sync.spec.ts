@@ -1,14 +1,19 @@
 import type { INestApplication } from '@nestjs/common';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DATABASE } from '../src/db/database.module';
 import type { AppDatabase } from '../src/db/database';
 import { syncRuns } from '../src/db/schema';
 import { createApp } from '../src/app';
-import { FakeEnableBankingClient, testConfig } from './support';
+import { FakeEnableBankingClient, api, testConfig } from './support';
 
 describe('scheduled syncs', () => {
   let app: INestApplication;
+  let reportsDir: string;
 
   beforeEach(() => {
+    reportsDir = mkdtempSync(join(tmpdir(), 'bankapp-scheduled-report-test-'));
     vi.useFakeTimers({
       toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
     });
@@ -17,6 +22,7 @@ describe('scheduled syncs', () => {
   afterEach(async () => {
     await app?.close();
     vi.useRealTimers();
+    rmSync(reportsDir, { recursive: true, force: true });
   });
 
   async function startAt(
@@ -26,7 +32,7 @@ describe('scheduled syncs', () => {
   ): Promise<void> {
     vi.setSystemTime(new Date(now));
     app = await createApp({
-      config: { ...testConfig, scheduledSyncs, syncTimes },
+      config: { ...testConfig, scheduledSyncs, syncTimes, reportsDir },
       enableBanking: new FakeEnableBankingClient(),
       database: { inMemory: true },
     });
@@ -87,5 +93,22 @@ describe('scheduled syncs', () => {
     await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
 
     expect(runs()).toEqual([]);
+  });
+
+  it('rewrites the previous month’s settlement report after each scheduled sync', async () => {
+    // 2026-12-01 is CET (UTC+1): 06:00 local is 05:00 UTC.
+    await startAt('2026-12-01T04:30:00Z', true);
+    await api(app)
+      .post('/api/settlement/balance-settings')
+      .send({ amount: 100, asOf: '2026-11-01' })
+      .expect(201);
+    const november = join(reportsDir, '2026', '2026-11 Avräkning november 2026.xlsx');
+    expect(existsSync(november)).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(31 * 60 * 1000);
+    await vi.waitFor(() => expect(existsSync(november)).toBe(true));
+    expect(existsSync(join(reportsDir, '2026', '2026-12 Avräkning december 2026.xlsx'))).toBe(
+      false,
+    );
   });
 });

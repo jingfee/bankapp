@@ -1132,7 +1132,7 @@ router-outlet + * {
   .settlement-row:active {
     transform: scale(0.98);
   }
-  /* Avräkning: its own row beside or under the Netto card; violet while the period is open */
+  /* Avräkning: its own row beside or under the Netto card; violet for the current month */
   .settlement-row {
     align-items: center;
     gap: 12px;
@@ -1157,7 +1157,7 @@ router-outlet + * {
     color: #c4b5fd;
     font-weight: 700;
   }
-  .settlement-badge-closed {
+  .settlement-badge-past {
     width: 24px;
     height: 24px;
     border-radius: 999px;

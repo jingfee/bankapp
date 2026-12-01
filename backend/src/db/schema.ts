@@ -291,17 +291,6 @@ export const balanceSettings = sqliteTable('balance_settings', {
 });
 
 /**
- * A settlement period: a named month (`YYYY-MM`, strictly increasing) the owner closes by hand.
- * `closedThrough` is the last day belonging to it; null for the one open period, which is always
- * the latest (ADR 0014).
- */
-export const settlementMonths = sqliteTable('settlement_months', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  month: text('month').notNull().unique(),
-  closedThrough: text('closed_through'),
-});
-
-/**
  * A savings account the app cannot reach through Enable Banking, such as an ISK, kept up to date
  * by the owner with balance entries. It belongs to no connection. `closedOn` is the day the
  * owner closed it (`YYYY-MM-DD`), or null while it is open.
