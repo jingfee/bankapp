@@ -16,6 +16,7 @@ import { TransactionsStore } from '../../stores/transactions.store';
 import { FakeTransactionsStore } from '../../stores/transactions.store.fake';
 import { ToastService } from '../../toast/toast.service';
 import { Names } from '../../names';
+import { FROM_REVIEW } from '../../review-origin';
 import { TransactionDetailsPage } from './transaction-details.page';
 
 describe('TransactionDetailsPage', () => {
@@ -92,9 +93,12 @@ describe('TransactionDetailsPage', () => {
     const { fixture } = await render(details());
 
     expect(store.detailsRequested).toEqual(['5']);
-    expect(sharesStore.calls).toEqual([{ method: 'activate', args: [] }]);
+    // The page and its Andel card each follow the shares, and each lets go when they go.
+    const calls = (method: string) => sharesStore.calls.filter((c) => c.method === method).length;
+    expect(calls('activate')).toBeGreaterThan(0);
+    expect(calls('deactivate')).toBe(0);
     fixture.destroy();
-    expect(sharesStore.calls.at(-1)).toEqual({ method: 'deactivate', args: [] });
+    expect(calls('deactivate')).toBe(calls('activate'));
   });
 
   it('shows the details in Swedish', async () => {
@@ -810,6 +814,25 @@ describe('TransactionDetailsPage', () => {
     await fixture.whenStable();
 
     expect(back).toHaveBeenCalled();
+  });
+
+  it('leads back to Att granska when the owner opened it from there', async () => {
+    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue(FROM_REVIEW);
+    const { fixture, page } = await render(details());
+    const router = TestBed.inject((await import('@angular/router')).Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    expect(page.querySelector('[data-back]')?.textContent?.trim()).toBe('← Att granska');
+    (page.querySelector('[data-back]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith('/granska');
+  });
+
+  it('leads back to Transaktioner otherwise', async () => {
+    const { page } = await render(details());
+
+    expect(page.querySelector('[data-back]')?.textContent?.trim()).toBe('← Transaktioner');
   });
 
   describe('a manual transaction', () => {

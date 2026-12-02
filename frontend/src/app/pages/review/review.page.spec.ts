@@ -6,6 +6,7 @@ import type {
   Category,
   Transaction,
   TransactionCategory,
+  TransactionDetails,
   TransactionReviewResponse,
 } from '@bankapp/shared';
 import { of } from 'rxjs';
@@ -208,60 +209,249 @@ describe('ReviewPage', () => {
     expect(badge(1)).toBeUndefined();
   });
 
-  describe('changing the share', () => {
-    const row = (page: HTMLElement, id: number) =>
-      page.querySelector(`li[data-id="${id}"]`) as HTMLElement;
-    const pressed = (page: HTMLElement, id: number) =>
-      row(page, id).querySelector('[data-share][aria-pressed="true"]')?.getAttribute('data-share');
+  describe('the Ändra sheet', () => {
+    const sheet = () => document.querySelector('[data-sheet]') as HTMLElement | null;
+    const inSheet = (selector: string) => sheet()?.querySelector(selector) ?? null;
+    const click = (selector: string) => (inSheet(selector) as HTMLElement).click();
+    const done = () => inSheet('[data-edit-done]')?.textContent?.trim();
 
-    it("opens the share picker inline, on the row's share, and closes the category picker", async () => {
-      const { fixture, page } = await render({
-        count: 1,
-        transactions: [transaction(1, { category: guess })],
-      });
-      (row(page, 1).querySelector('[data-change]') as HTMLButtonElement).click();
+    /** The details the sheet reads for a review row. */
+    const detailsOf = (
+      t: Transaction,
+      overrides: Partial<TransactionDetails> = {},
+    ): TransactionDetails => {
+      const rest: Partial<Transaction> = { ...t };
+      delete rest.date;
+      delete rest.offsetCount;
+      return {
+        ...(rest as Omit<Transaction, 'date' | 'offsetCount'>),
+        transactionDate: null,
+        bookingDate: null,
+        counterparty: null,
+        originalAmount: null,
+        exchangeRate: null,
+        remittanceInformation: [],
+        referenceNumber: null,
+        note: null,
+        offsets: [],
+        refunds: [],
+        netAmount: null,
+        raw: '{}',
+        ...overrides,
+      };
+    };
+
+    async function open(
+      fixture: { whenStable: () => Promise<unknown>; detectChanges: () => void },
+      page: HTMLElement,
+      details: TransactionDetails,
+    ) {
+      store.detailsById.update((all) => ({ ...all, [String(details.id)]: details }));
+      (page.querySelector(`li[data-id="${details.id}"] [data-change]`) as HTMLElement).click();
       await fixture.whenStable();
-
-      (row(page, 1).querySelector('[data-change-share]') as HTMLButtonElement).click();
+      fixture.detectChanges();
       await fixture.whenStable();
+    }
 
-      expect(row(page, 1).querySelector('app-category-tiles')).toBeNull();
-      expect(row(page, 1).querySelector('[data-share-picker]')).not.toBeNull();
-      expect(pressed(page, 1)).toBe('me');
-      expect(row(page, 1).querySelector('[data-change-share]')?.textContent?.trim()).toBe('Stäng');
-      expect(shares.calls.filter((c) => c.method === 'activate')).toHaveLength(1);
+    async function pickSubcategory(
+      fixture: { whenStable: () => Promise<unknown>; detectChanges: () => void },
+      id: number,
+    ) {
+      click('[data-category-tile="2"]');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      click(`[data-subcategory="${id}"]`);
+      await fixture.whenStable();
+    }
+
+    it('opens on the category picker, with the share below and nothing to remove', async () => {
+      const t = transaction(1, { category: guess, description: 'ICA Maxi' });
+      const { fixture, page } = await render({ count: 1, transactions: [t] });
+
+      await open(fixture, page, detailsOf(t));
+
+      expect(sheet()?.querySelector('[data-title]')?.textContent?.trim()).toBe('ICA Maxi');
+      expect(inSheet('[data-category] app-category-tiles')).not.toBeNull();
+      expect(inSheet('[data-category-search]')).not.toBeNull();
+      expect(
+        inSheet('[data-share] [data-share][aria-pressed="true"]')?.getAttribute('data-share'),
+      ).toBe('me');
+      // A purchase has no kvittning, and the sheet keeps to changing things.
+      expect(inSheet('[data-offset-picker], [data-offsets]')).toBeNull();
+      expect(inSheet('[data-guess-bar], [data-remove-category], [data-remove-share]')).toBeNull();
+      expect(inSheet('[data-open-transaction]')?.getAttribute('href')).toBe('/transaktioner/1');
+      expect(done()).toBe('Stäng');
     });
 
-    it('saves the share, shows it at once, and keeps the row to be confirmed', async () => {
-      const { fixture, page } = await render({ count: 1, transactions: [transaction(1)] });
-      store.responses['setShare'] = {
-        ...transaction(1),
-        share: { option: 'half', percent: 50, source: 'transaction' },
+    it('preselects the guessed category and marks its subcategory as current', async () => {
+      const t = transaction(2, { category: guess });
+      const { fixture, page } = await render({ count: 1, transactions: [t] });
+
+      await open(fixture, page, detailsOf(t));
+
+      expect(inSheet('[data-category-tile="2"]')?.getAttribute('aria-pressed')).toBe('true');
+      expect(inSheet('[data-subcategory="12"]')?.getAttribute('aria-pressed')).toBe('true');
+      expect(inSheet('[data-subcategory="13"]')?.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('searches subcategories by name, and shows a whole category for its name', async () => {
+      const t = transaction(1);
+      const { fixture, page } = await render({ count: 1, transactions: [t] });
+      await open(fixture, page, detailsOf(t));
+
+      const search = async (query: string) => {
+        const input = inSheet('[data-category-search]') as HTMLInputElement;
+        input.value = query;
+        input.dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return Array.from(sheet()!.querySelectorAll('[data-subcategory]')).map((e) =>
+          e.getAttribute('data-subcategory'),
+        );
       };
-      (row(page, 1).querySelector('[data-change-share]') as HTMLButtonElement).click();
-      await fixture.whenStable();
 
-      (row(page, 1).querySelector('[data-share="half"]') as HTMLButtonElement).click();
-      await fixture.whenStable();
+      expect(await search('REST')).toEqual(['13']);
+      expect(await search('mat')).toEqual(['12', '13']);
+      expect(await search('zzz')).toEqual([]);
+      expect(inSheet('[data-picker-empty]')).not.toBeNull();
+      expect(await search('')).toEqual([]);
+      expect(inSheet('[data-category-tile="2"]')).not.toBeNull();
+    });
 
+    it('keeps a row settled in the sheet until the sheet closes, then collapses it', async () => {
+      const t = transaction(1);
+      const { fixture, page } = await render({
+        count: 2,
+        transactions: [transaction(2, { category: guess }), t],
+      });
+      await open(fixture, page, detailsOf(t));
+
+      store.responses['setCategory'] = {
+        category: {
+          ...guess,
+          subcategory: { id: 13, name: 'Restaurang', icon: 'utensils-crossed' },
+          confirmed: true,
+        },
+        updatedSimilar: 0,
+        others: [],
+      };
+      await pickSubcategory(fixture, 13);
+      expect(calls('setCategory')).toEqual([{ method: 'setCategory', args: [1, 13] }]);
+      // The store drops the row at once; it stays while the sheet is open.
+      await refreshed(fixture, { count: 1, transactions: [transaction(2, { category: guess })] });
+      expect(ids(page)).toEqual(['2', '1']);
+      expect(inSheet('[data-edit-settled]')).not.toBeNull();
+      expect(inSheet('app-category-tiles')).toBeNull();
+      expect(done()).toBe('Klar');
+
+      // The share can still be changed before closing.
+      store.responses['setShare'] = detailsOf(t, {
+        category: { ...guess, confirmed: true },
+        share: { option: 'half', percent: 50, source: 'transaction' },
+      });
+      click('[data-share="half"]');
+      await fixture.whenStable();
       expect(calls('setShare')).toEqual([{ method: 'setShare', args: [1, 'half'] }]);
-      expect(row(page, 1).querySelector('[data-share-badge]')?.textContent?.trim()).toBe('50/50');
-      expect(row(page, 1).querySelector('[data-share-picker]')).toBeNull();
+      expect(sheet()).not.toBeNull();
+
+      click('[data-edit-done]');
+      await fixture.whenStable();
+      expect(sheet()).toBeNull();
+      expect(ids(page)).toEqual(['2']);
+      expect(page.querySelector('[data-remaining]')?.textContent?.trim()).toBe(
+        '1 kvar att bekräfta',
+      );
+    });
+
+    it('leaves a row that is still to be confirmed when the sheet closes', async () => {
+      const t = transaction(1, { category: guess });
+      const { fixture, page } = await render({ count: 1, transactions: [t] });
+      await open(fixture, page, detailsOf(t));
+      store.responses['setShare'] = detailsOf(t, {
+        share: { option: 'partner', percent: 0, source: 'transaction' },
+      });
+
+      click('[data-share="partner"]');
+      await fixture.whenStable();
+      click('[data-edit-done]');
+      await fixture.whenStable();
+
+      expect(sheet()).toBeNull();
       expect(ids(page)).toEqual(['1']);
     });
 
-    it('keeps the picker open and says so when saving fails', async () => {
-      const { fixture, page } = await render({ count: 1, transactions: [transaction(1)] });
-      store.failures['setShare'] = new HttpErrorResponse({ status: 500 });
-      (row(page, 1).querySelector('[data-change-share]') as HTMLButtonElement).click();
+    it('offers Kvitta mot köp for money in, above the category, and settles the row with it', async () => {
+      const refund = transaction(1, { amount: { amount: 215, currency: 'SEK' }, ownerPart: 215 });
+      const { fixture, page } = await render({ count: 1, transactions: [refund] });
+      await open(fixture, page, detailsOf(refund));
+
+      const toggle = inSheet('[data-offset-toggle]') as HTMLElement;
+      const category = inSheet('[data-category]') as HTMLElement;
+      expect(
+        toggle.compareDocumentPosition(category) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      const dinner = {
+        id: 7,
+        description: 'Restaurang Tranan',
+        amount: { amount: -860, currency: 'SEK' },
+        date: '2026-11-08',
+      };
+      store.responses['offsetCandidates'] = {
+        transactions: [{ ...transaction(7), ...dinner, remaining: 860 }],
+      };
+      toggle.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(sheet()?.querySelector('[data-title]')?.textContent?.trim()).toBe('Kvitta mot köp');
+
+      click('[data-offset-candidate="7"]');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      store.responses['setOffset'] = detailsOf(refund, {
+        category: { ...guess, confirmed: true },
+        share: { option: 'half', percent: 50, source: 'purchase' },
+        offsets: [{ purchase: dinner, amount: { amount: 215, currency: 'SEK' }, category: guess }],
+      });
+      click('[data-offset-save]');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(calls('setOffset')).toEqual([
+        { method: 'setOffset', args: [1, [{ purchaseId: 7, amount: 215 }]] },
+      ]);
+      expect(sheet()?.querySelector('[data-title]')?.textContent?.trim()).toBe(refund.description);
+      expect(inSheet('[data-offsets]')).not.toBeNull();
+      expect(inSheet('[data-edit-settled]')).not.toBeNull();
+      // A kvittad refund follows its purchase: no picker, no share of its own.
+      expect(inSheet('app-category-tiles, [data-category-button], app-share-control')).toBeNull();
+
+      click('[data-edit-done]');
+      await fixture.whenStable();
+      expect(ids(page)).toEqual([]);
+    });
+
+    it('says why money in that is not yet booked cannot be offset', async () => {
+      const pending = transaction(1, {
+        status: 'pending',
+        amount: { amount: 150, currency: 'SEK' },
+        ownerPart: 150,
+      });
+      const { fixture, page } = await render({ count: 1, transactions: [pending] });
+      await open(fixture, page, detailsOf(pending));
+
+      expect(inSheet('[data-offset-toggle]')).toBeNull();
+      expect(inSheet('[data-offset-pending]')?.textContent).toContain('när banken har bokfört');
+    });
+
+    it('says so when the transaction cannot be read', async () => {
+      const t = transaction(1);
+      const { fixture, page } = await render({ count: 1, transactions: [t] });
+      store.detailsById.set({ '1': 'error' });
+      (page.querySelector('li[data-id="1"] [data-change]') as HTMLElement).click();
       await fixture.whenStable();
 
-      (row(page, 1).querySelector('[data-share="partner"]') as HTMLButtonElement).click();
-      await fixture.whenStable();
-
-      expect(page.textContent).toContain('Andelen kunde inte sparas. Försök igen.');
-      expect(row(page, 1).querySelector('[data-share-picker]')).not.toBeNull();
-      expect(row(page, 1).querySelector('[data-share-badge]')).toBeNull();
+      expect(sheet()?.textContent).toContain('Transaktionen kunde inte hämtas');
     });
   });
 
@@ -292,22 +482,17 @@ describe('ReviewPage', () => {
   });
 
   describe('long lists', () => {
-    const thirteen = Array.from({ length: 13 }, (_, i) => transaction(13 - i));
+    const thirteen = Array.from({ length: 13 }, (_, i) =>
+      transaction(13 - i, i === 0 ? { category: guess } : {}),
+    );
 
     it('shows the first 5 and a Visa alla button, and keeps 5 showing as rows are confirmed', async () => {
       const { fixture, page } = await render({ count: 13, transactions: thirteen });
       expect(ids(page)).toEqual(['13', '12', '11', '10', '9']);
       expect(page.querySelector('[data-show-all]')?.textContent?.trim()).toBe('Visa alla 13');
 
-      (page.querySelector('li[data-id="13"] [data-change]') as HTMLButtonElement).click();
-      await fixture.whenStable();
-      (
-        page.querySelector('li[data-id="13"] [data-category-tile="2"]') as HTMLButtonElement
-      ).click();
-      await fixture.whenStable();
-      fixture.detectChanges();
       store.responses['setCategory'] = saved;
-      (page.querySelector('li[data-id="13"] [data-subcategory="13"]') as HTMLButtonElement).click();
+      (page.querySelector('li[data-id="13"] [data-confirm]') as HTMLButtonElement).click();
       await fixture.whenStable();
 
       expect(ids(page)).toEqual(['12', '11', '10', '9', '8']);
@@ -410,82 +595,6 @@ describe('ReviewPage', () => {
       '2 liknande transaktioner uppdaterades',
     );
     expect(ids(page)).toEqual(['2', '1']);
-  });
-
-  it('sets a category from the inline picker, for a guess as well as an uncategorised row', async () => {
-    const { fixture, page } = await render({
-      count: 2,
-      transactions: [transaction(2, { category: guess }), transaction(1)],
-    });
-
-    (page.querySelector('li[data-id="1"] [data-change]') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    (page.querySelector('li[data-id="1"] [data-category-tile="2"]') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    store.responses['setCategory'] = saved;
-    (page.querySelector('li[data-id="1"] [data-subcategory="13"]') as HTMLButtonElement).click();
-    expect(calls('setCategory')).toEqual([{ method: 'setCategory', args: [1, 13] }]);
-    await refreshed(fixture, { count: 1, transactions: [transaction(2, { category: guess })] });
-    expect(ids(page)).toEqual(['2']);
-
-    (page.querySelector('li[data-id="2"] [data-change]') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    expect(page.querySelector('li[data-id="2"] [data-picker]')).not.toBeNull();
-    (page.querySelector('li[data-id="2"] [data-subcategory="13"]') as HTMLButtonElement).click();
-    await refreshed(fixture, { count: 0, transactions: [] });
-    expect(calls('setCategory')[1]).toEqual({ method: 'setCategory', args: [2, 13] });
-    expect(ids(page)).toEqual([]);
-  });
-
-  it('preselects the guessed category and marks its subcategory as current', async () => {
-    const { fixture, page } = await render({
-      count: 1,
-      transactions: [transaction(2, { category: guess })],
-    });
-    (page.querySelector('li[data-id="2"] [data-change]') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(
-      page.querySelector('li[data-id="2"] [data-category-tile="2"]')?.getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(
-      page.querySelector('li[data-id="2"] [data-subcategory="12"]')?.getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(
-      page.querySelector('li[data-id="2"] [data-subcategory="13"]')?.getAttribute('aria-pressed'),
-    ).toBe('false');
-  });
-
-  it('searches subcategories by name, and shows a whole category for its name', async () => {
-    const { fixture, page } = await render({
-      count: 1,
-      transactions: [transaction(1)],
-    });
-    (page.querySelector('li[data-id="1"] [data-change]') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const search = async (query: string) => {
-      const input = page.querySelector(
-        'li[data-id="1"] [data-category-search]',
-      ) as HTMLInputElement;
-      input.value = query;
-      input.dispatchEvent(new Event('input'));
-      await fixture.whenStable();
-      fixture.detectChanges();
-      return Array.from(page.querySelectorAll('li[data-id="1"] [data-subcategory]')).map((e) =>
-        e.getAttribute('data-subcategory'),
-      );
-    };
-
-    expect(await search('REST')).toEqual(['13']);
-    expect(await search('mat')).toEqual(['12', '13']);
-    expect(await search('zzz')).toEqual([]);
-    expect(page.querySelector('[data-picker-empty]')).not.toBeNull();
-    expect(await search('')).toEqual([]);
-    expect(page.querySelector('li[data-id="1"] [data-category-tile="2"]')).not.toBeNull();
   });
 
   it('keeps the row and says so when saving fails', async () => {

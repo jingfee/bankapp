@@ -1,5 +1,5 @@
 import type { OffsetTransaction } from '@bankapp/shared';
-import { formatAmountInput, parseAmount } from '../../formatting/amount';
+import { formatAmountInput, parseAmount } from '../formatting/amount';
 
 /** A purchase picked in the kvittning sheet, with the offset amount (kvittat belopp) typed for it. */
 export interface OffsetPick {
