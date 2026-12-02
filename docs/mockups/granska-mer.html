@@ -1,0 +1,1888 @@
+<title>Granska: Mer-arket</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+/>
+<style>
+  /* Layout: notes around scaled frames that render each state at real phone (375 px) and
+     desktop (1024 px) width. Mocks use the app's own dark tokens, as gui-2026-12.html does. */
+  :root {
+    color-scheme: dark;
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --bg: #0a0c11;
+    --s1: #12151c;
+    --s2: #181c25;
+    --s3: #20252f;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --ink: #edeff5;
+    --muted: #8e95a6;
+    --accent: #a497ff;
+    --on-accent: #0e0b24;
+    --positive: #5ee6a0;
+    --warning: #ffb547;
+    --pending: #7cc4ff;
+    --danger: #ff7a7a;
+    --note: #ffd37a;
+    --chrome: #07080c;
+    --c-food: #f59e0b;
+    --c-eat: #f472b6;
+    --c-home: #38bdf8;
+    --c-health: #34d399;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--chrome);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    margin: 0;
+    text-wrap: balance;
+  }
+  p {
+    margin: 0;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Page chrome ---------- */
+  .top {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 20;
+    background: color-mix(in srgb, var(--chrome) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 30;
+    background: var(--chrome);
+  }
+  .top-in,
+  .doc {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .top-in {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-block: 12px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: -0.02em;
+  }
+  .brand small {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: 8px;
+    letter-spacing: 0;
+  }
+  .doc {
+    padding-block: 28px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .block > h2 {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+  .block > h2 span {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 16px;
+    margin-left: 8px;
+    letter-spacing: 0;
+  }
+  .intro {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 900px) {
+    .intro {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+  .intro h1 {
+    font-size: 30px;
+    letter-spacing: -0.025em;
+    grid-column: 1 / -1;
+  }
+  .intro h1 span {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 18px;
+    margin-left: 10px;
+    letter-spacing: 0;
+  }
+  .notes {
+    background: var(--s1);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .notes h3 {
+    font-size: 13px;
+    font-family: var(--font-sans);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .notes.fix h3 {
+    color: var(--positive);
+  }
+  .notes ul {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    line-height: 1.5;
+    color: #cfd3de;
+    max-width: 68ch;
+  }
+  .notes li {
+    padding-left: 16px;
+    position: relative;
+  }
+  .notes li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.62em;
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+  .notes.fix li::before {
+    background: var(--positive);
+  }
+  .notes b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .frames {
+    display: grid;
+    gap: 24px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  @media (min-width: 1000px) {
+    .frames {
+      grid-template-columns: 340px minmax(0, 1fr);
+    }
+  }
+  .states {
+    display: grid;
+    gap: 28px 24px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    align-items: start;
+  }
+  figure {
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  figcaption {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  figcaption .n {
+    display: inline-grid;
+    place-content: center;
+    min-width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: var(--s3);
+    color: var(--ink);
+    letter-spacing: 0;
+  }
+  figcaption span {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+  }
+  .cap {
+    color: #cfd3de;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .cap b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .wrap {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+  }
+  .frame {
+    transform-origin: top left;
+    background: var(--bg);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+  }
+  .frame.phone {
+    border-radius: 34px;
+    border-width: 6px;
+    border-color: #1c1f27;
+  }
+  .open-q {
+    border: 1px dashed color-mix(in srgb, var(--note) 45%, transparent);
+    border-radius: 16px;
+    padding: 16px 20px;
+    color: #e8dcc0;
+    line-height: 1.5;
+  }
+  .open-q h3 {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--note);
+    margin-bottom: 8px;
+  }
+  .open-q ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    list-style: disc;
+    padding-left: 18px;
+  }
+  .anno {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--note);
+    border: 1px dashed color-mix(in srgb, var(--note) 60%, transparent);
+    border-radius: 6px;
+    padding: 1px 6px;
+    white-space: nowrap;
+    font-weight: 500;
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 11px;
+  }
+
+  /* ---------- The app, inside a frame ---------- */
+  .pg {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px 16px 28px;
+    font-size: 14px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .frame.desk .pg {
+    padding: 40px 24px;
+    gap: 20px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .ph-title {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+  }
+  .ph-sub {
+    color: var(--muted);
+    margin-top: -8px;
+  }
+  .card {
+    background: var(--s1);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+  }
+  .amount {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .sm {
+    font-size: 13px;
+  }
+  .pos {
+    color: var(--positive);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .between {
+    justify-content: space-between;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .trunc {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .link {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 46px;
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn-sm {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .btn-primary[disabled] {
+    opacity: 0.4;
+  }
+  .btn-secondary {
+    background: var(--s2);
+    border-color: var(--line-strong);
+  }
+  .btn-positive {
+    background: color-mix(in srgb, var(--positive) 18%, transparent);
+    color: var(--positive);
+    border-color: color-mix(in srgb, var(--positive) 30%, transparent);
+  }
+  .btn-ghost {
+    color: var(--muted);
+  }
+  .btn.hl {
+    box-shadow: 0 0 0 2px var(--note);
+  }
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 3px;
+    gap: 2px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--s1);
+  }
+  .segmented > button {
+    height: 34px;
+    border-radius: 9px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .segmented > button[aria-pressed='true'] {
+    background: var(--s3);
+    color: var(--ink);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pill-neutral {
+    background: var(--s3);
+    color: var(--muted);
+  }
+  .pill-guess {
+    background: color-mix(in srgb, var(--warning) 16%, transparent);
+    color: var(--warning);
+  }
+  .pill-ok {
+    background: color-mix(in srgb, var(--positive) 14%, transparent);
+    color: var(--positive);
+  }
+  .pill-pending {
+    background: color-mix(in srgb, var(--pending) 16%, transparent);
+    color: var(--pending);
+  }
+  .badge {
+    border-radius: 50%;
+    display: grid;
+    place-content: center;
+    flex: none;
+    font-size: 15px;
+    background: color-mix(in srgb, var(--c) 20%, transparent);
+    color: var(--c);
+    width: 36px;
+    height: 36px;
+  }
+  .badge.lg {
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+  }
+  .badge.none {
+    --c: var(--muted);
+    border: 1.5px dashed var(--line-strong);
+    background: none;
+  }
+  .badge.pend {
+    box-shadow:
+      0 0 0 2px var(--bg),
+      0 0 0 3.5px var(--pending);
+  }
+  .guess-tag {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+    padding: 3px 9px 3px 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+    color: var(--c);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .guess-tag i {
+    font-style: normal;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: grid;
+    place-content: center;
+    font-size: 11px;
+    background: color-mix(in srgb, var(--c) 25%, transparent);
+  }
+  .guess-tag.none {
+    --c: var(--muted);
+    padding-left: 9px;
+  }
+  .progress {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--s3);
+    overflow: hidden;
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: var(--positive);
+    border-radius: inherit;
+  }
+  .sec-h {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: var(--s2);
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+  }
+  .field.amt {
+    width: 128px;
+    justify-content: flex-end;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+  .field.amt small {
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-weight: 400;
+  }
+
+  /* Review list rows */
+  .rv {
+    padding: 4px;
+  }
+  .rv > li {
+    padding: 12px 8px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .rv > li:last-child {
+    border-bottom: 0;
+  }
+  .rv .main {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .rv .txt {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .rv .txt b {
+    font-weight: 500;
+  }
+  .rv .acts {
+    display: flex;
+    gap: 8px;
+  }
+  .rv .acts .btn {
+    flex: 1;
+  }
+  .frame.desk .rv > li {
+    flex-direction: row;
+    align-items: center;
+    padding: 14px 12px;
+  }
+  .frame.desk .rv .main {
+    flex: 1;
+    min-width: 0;
+  }
+  .frame.desk .rv .acts .btn {
+    flex: none;
+  }
+  .rv > li.leaving {
+    opacity: 0.25;
+    max-height: 34px;
+    overflow: hidden;
+    padding-block: 6px;
+  }
+  .rv > li.focus {
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    border-radius: 14px;
+  }
+
+  /* Bottom tab bar */
+  .tabbar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 62px;
+    border-top: 1px solid var(--line);
+    background: var(--s1);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    padding-top: 10px;
+  }
+  .tabbar b {
+    display: block;
+    width: 22px;
+    height: 22px;
+    margin: 0 auto 4px;
+    border-radius: 7px;
+    background: var(--s3);
+  }
+  .tabbar .on {
+    color: var(--accent);
+  }
+  .tabbar .on b {
+    background: color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+
+  /* Phone state: the list behind, dimmed, and the sheet over it */
+  .scene {
+    position: relative;
+    height: 780px;
+    overflow: hidden;
+  }
+  .scene .behind {
+    position: absolute;
+    inset: 0;
+  }
+  .scene .scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.62);
+  }
+  .sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: calc(100% - 44px);
+    background: var(--s1);
+    border: 1px solid var(--line-strong);
+    border-bottom: 0;
+    border-radius: 24px 24px 0 0;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.45);
+  }
+  .sheet.tall {
+    top: 44px;
+  }
+  .grip {
+    width: 40px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--line-strong);
+    margin: 8px auto 0;
+    flex: none;
+  }
+  .sh-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px 8px 20px;
+    flex: none;
+  }
+  .sh-head.back {
+    padding-left: 8px;
+  }
+  .sh-head h3 {
+    font-size: 18px;
+    font-weight: 600;
+    flex: 1;
+    min-width: 0;
+  }
+  .x,
+  .bk {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-content: center;
+    color: var(--muted);
+    font-size: 20px;
+    flex: none;
+  }
+  .sh-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    padding: 4px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .sh-foot {
+    flex: none;
+    display: flex;
+    gap: 10px;
+    padding: 12px 20px 20px;
+    border-top: 1px solid var(--line);
+    background: var(--s1);
+  }
+  .sh-foot .btn-primary {
+    flex: 1;
+  }
+  .sum {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sum .amount {
+    font-size: 28px;
+    line-height: 1.1;
+  }
+  .sec {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sec + .sec {
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+  .guessbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px 10px 14px;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+    background: color-mix(in srgb, var(--warning) 10%, transparent);
+    color: var(--warning);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .sharebar {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--s3);
+    overflow: hidden;
+  }
+  .sharebar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .parts {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .parts > span {
+    display: flex;
+    flex-direction: column;
+  }
+  .parts > span + span {
+    align-items: flex-end;
+  }
+  .done-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--positive) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--positive) 25%, transparent);
+    color: var(--positive);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .txrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--s2);
+  }
+  .txrow .t {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .txrow .t b {
+    font-weight: 500;
+  }
+  .plus {
+    color: var(--muted);
+    font-size: 20px;
+    flex: none;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .tile {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .tile .badge {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+  .tile.on {
+    border-color: var(--accent);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px 0 6px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .chip i {
+    font-style: normal;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: grid;
+    place-content: center;
+    font-size: 11px;
+    color: var(--c);
+    background: color-mix(in srgb, var(--c) 20%, transparent);
+  }
+  .chip.on {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: transparent;
+  }
+  .toast {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 76px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--s3);
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    font-size: 13px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .toast .ok {
+    color: var(--positive);
+  }
+
+  /* Desktop dialog */
+  .dlg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 520px;
+    transform: translate(-50%, -50%);
+    background: var(--s1);
+    border: 1px solid var(--line-strong);
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  }
+  .dlg .sh-foot {
+    border-radius: 0 0 20px 20px;
+  }
+</style>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">Bankapp <small>GUI-skiss · Granska, Mer-arket</small></div>
+  </div>
+</header>
+
+<div class="doc">
+  <!-- ======================================================= INTRO -->
+  <section class="intro">
+    <h1>Att granska <span>ändra allt på transaktionen utan att lämna listan</span></h1>
+    <div class="notes">
+      <h3>Nu</h3>
+      <ul>
+        <li>
+          Varje rad har <b>Stämmer</b>, <b>Ändra</b> (kategori) och <b>Andel</b>. Kvittning finns
+          bara på transaktionssidan.
+        </li>
+        <li>
+          En insättning som är en återbetalning, som en Swish för en middag, måste öppnas för att
+          kvittas. Bakåt-knappen där säger sedan <b>← Transaktioner</b>.
+        </li>
+        <li>
+          Reglerna för vad som får ändras, till exempel att en kvittad återbetalning följer köpets
+          kategori och andel, finns bara i transaktionssidan.
+        </li>
+      </ul>
+    </div>
+    <div class="notes fix">
+      <h3>Förslaget</h3>
+      <ul>
+        <li>
+          Raden får <b>Stämmer · Ändra · Mer</b>. <b>Mer</b> ersätter Andel-knappen och öppnar ett
+          ark med transaktionen.
+        </li>
+        <li>
+          Arket visar <b>samma delar som transaktionssidan</b>: Kategori, Andel och Kvittning. Det
+          är samma komponenter, så reglerna finns på ett ställe.
+        </li>
+        <li>
+          Allt sparas direkt, som på transaktionssidan. Kvittning är ett eget steg i arket med
+          Spara.
+        </li>
+        <li>
+          När kategorin är bekräftad, med Stämmer, en ny kategori eller en kvittning, stannar arket
+          öppet så att du kan ändra andelen också. Raden fälls ihop <b>när du stänger arket</b>.
+        </li>
+        <li>Ark nerifrån på mobil, dialog i mitten på skrivbord, som Ny transaktion.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ======================================================= LIST -->
+  <section class="block">
+    <h2>Listan <span>Mer ersätter Andel</span></h2>
+    <div class="frames">
+      <figure>
+        <figcaption>Mobil <span>375 px</span></figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="list-phone"></div></div>
+      </figure>
+      <figure>
+        <figcaption>Skrivbord <span>1024 px innehållsyta</span></figcaption>
+        <div class="wrap"><div class="frame desk" data-w="1024" data-tpl="list-desk"></div></div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ======================================================= PURCHASE FLOW -->
+  <section class="block">
+    <h2>Ett köp <span>ICA Maxi, gissad Livsmedel</span></h2>
+    <div class="states">
+      <figure>
+        <figcaption><b class="n">1</b>Mer öppnat</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-buy-open"></div></div>
+        <p class="cap">
+          Rubriken är beskrivningen, med belopp, datum och konto under. Kategori och Andel ser ut
+          som på transaktionssidan. Ett köp har ingen Kvittning-del.
+        </p>
+      </figure>
+      <figure>
+        <figcaption><b class="n">2</b>Ändra kategori</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-buy-cat"></div></div>
+        <p class="cap">
+          <b>Ändra</b> fäller ut samma kategorival som på raden, med sökfält. Arket blir högt och
+          rullar.
+        </p>
+      </figure>
+      <figure>
+        <figcaption><b class="n">3</b>Bekräftad, egen andel</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-buy-done"></div></div>
+        <p class="cap">
+          Efter <b>Stämmer</b> och <b>Alex</b> som andel. Arket stannar öppet och säger att raden
+          försvinner när du stänger. Knappen i foten blir <b>Klar</b>.
+        </p>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ======================================================= REFUND FLOW -->
+  <section class="block">
+    <h2>En återbetalning <span>Swish från en vän, kvittas mot middagen</span></h2>
+    <div class="states">
+      <figure>
+        <figcaption><b class="n">4</b>Mer öppnat</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-ref-open"></div></div>
+        <p class="cap">
+          En bokförd insättning får delen <b>Återbetalning?</b> med <b>Kvitta mot köp</b>, som på
+          transaktionssidan.
+        </p>
+      </figure>
+      <figure>
+        <figcaption><b class="n">5</b>Kvitta: välj köp</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-ref-pick"></div></div>
+        <p class="cap">
+          Kvittningen öppnas som ett <b>steg i samma ark</b>, med pil tillbaka i stället för ett ark
+          ovanpå ett ark. Troliga köp först, sök för andra.
+        </p>
+      </figure>
+      <figure>
+        <figcaption><b class="n">6</b>Kvitta: belopp</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-ref-amount"></div></div>
+        <p class="cap">
+          Samma innehåll som dagens Kvittning-ark: kvittat belopp per köp och Kvar att fördela.
+          <b>Spara</b> tar dig tillbaka till översikten i arket.
+        </p>
+      </figure>
+      <figure>
+        <figcaption><b class="n">7</b>Kvittad</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-ref-done"></div></div>
+        <p class="cap">
+          Kategori och andel följer nu köpet och går inte att ändra här. Kvittningen bekräftade
+          kategorin, så raden försvinner när arket stängs.
+        </p>
+      </figure>
+      <figure>
+        <figcaption><b class="n">8</b>Arket stängt</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-closed"></div></div>
+        <p class="cap">
+          Båda raderna fälls ihop som när man trycker Stämmer i dag, och förloppet går framåt. En
+          kort notis säger vad som hände.
+        </p>
+      </figure>
+      <figure>
+        <figcaption><b class="n">9</b>Reserverad insättning</figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-pending"></div></div>
+        <p class="cap">
+          Bara bokförda transaktioner kan kvittas. En reserverad visar varför i stället för knappen.
+        </p>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ======================================================= DESKTOP + DETAILS -->
+  <section class="block">
+    <h2>Skrivbord och transaktionssidan</h2>
+    <div class="frames">
+      <figure>
+        <figcaption>Transaktionssidan <span>öppnad från Granska</span></figcaption>
+        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="details"></div></div>
+        <p class="cap">
+          <b>Öppna transaktionen</b> i arket, eller ett tryck på raden, leder hit. Bakåt säger då
+          <b>← Att granska</b> och tar dig tillbaka till listan.
+        </p>
+      </figure>
+      <figure>
+        <figcaption>Skrivbord <span>Mer som dialog i mitten</span></figcaption>
+        <div class="wrap"><div class="frame desk" data-w="1024" data-tpl="desk-open"></div></div>
+      </figure>
+    </div>
+  </section>
+
+  <div class="open-q">
+    <h3>Att bestämma</h3>
+    <ul>
+      <li>
+        Ska <b>Andel</b> finnas kvar som egen knapp på raden, bredvid Mer? Förslaget tar bort den så
+        att raden får tre knappar och plats på en rad på mobil.
+      </li>
+      <li>
+        När du väljer en ny kategori i arket: ska arket stanna öppet (som i förslaget) eller stängas
+        direkt, som när du väljer på raden?
+      </li>
+      <li>
+        Arket får inte Ta bort kategori och Ta bort egen andel. De finns kvar på transaktionssidan.
+        Behövs de i arket också?
+      </li>
+    </ul>
+  </div>
+</div>
+
+<!-- ======================================================= TEMPLATES -->
+
+<!-- Shared: the review list as it looks behind a sheet -->
+<template id="list-phone">
+  <div class="scene" style="height: 780px">
+    <div class="pg">
+      <h1 class="ph-title">Att granska</h1>
+      <p class="ph-sub">4 kvar att bekräfta</p>
+      <div class="progress"><span style="width: 33%"></span></div>
+      <div>
+        <h2 class="sec-h">Bekräfta kategori</h2>
+        <p class="sm muted">4 gissade eller okategoriserade</p>
+      </div>
+      <ul class="card rv">
+        <li>
+          <div class="main">
+            <span class="badge" style="--c: var(--c-food)">🛒</span>
+            <span class="txt">
+              <b class="trunc">ICA Maxi Lindhagen</b>
+              <span class="sm muted row" style="gap: 6px"
+                >28 nov · Coop Mastercard <span class="pill pill-neutral">50/50</span></span
+              >
+              <span class="guess-tag" style="--c: var(--c-food)"><i>🛒</i>Gissad: Livsmedel</span>
+            </span>
+            <span class="amount">−432,50 kr</span>
+          </div>
+          <div class="acts">
+            <button class="btn btn-positive btn-sm">Stämmer</button
+            ><button class="btn btn-secondary btn-sm">Ändra</button
+            ><button class="btn btn-secondary btn-sm hl">Mer</button>
+          </div>
+        </li>
+        <li>
+          <div class="main">
+            <span class="badge none">?</span>
+            <span class="txt">
+              <b class="trunc">Swish Johan Ek</b>
+              <span class="sm muted">27 nov · Swedbank Lön</span>
+              <span class="guess-tag none">Ingen gissning</span>
+            </span>
+            <span class="amount pos">+215,00 kr</span>
+          </div>
+          <div class="acts">
+            <button class="btn btn-secondary btn-sm">Välj kategori</button
+            ><button class="btn btn-secondary btn-sm hl">Mer</button>
+          </div>
+        </li>
+        <li>
+          <div class="main">
+            <span class="badge" style="--c: var(--c-home)">⌂</span>
+            <span class="txt">
+              <b class="trunc">Telia Bredband</b>
+              <span class="sm muted row" style="gap: 6px"
+                >25 nov · Swedbank Lön <span class="pill pill-neutral">Hushåll</span></span
+              >
+              <span class="guess-tag" style="--c: var(--c-home)"><i>⌂</i>Gissad: Bredband</span>
+            </span>
+            <span class="amount">−399,00 kr</span>
+          </div>
+          <div class="acts">
+            <button class="btn btn-positive btn-sm">Stämmer</button
+            ><button class="btn btn-secondary btn-sm">Ändra</button
+            ><button class="btn btn-secondary btn-sm hl">Mer</button>
+          </div>
+        </li>
+      </ul>
+    </div>
+    <nav class="tabbar">
+      <span><b></b>Översikt</span><span><b></b>Transaktioner</span
+      ><span class="on"><b></b>Granska</span><span><b></b>Delat</span><span><b></b>Mer</span>
+    </nav>
+  </div>
+</template>
+
+<template id="list-desk">
+  <div class="pg">
+    <h1 class="ph-title">Att granska</h1>
+    <p class="ph-sub">4 kvar att bekräfta</p>
+    <div class="progress"><span style="width: 33%"></span></div>
+    <div>
+      <h2 class="sec-h">Bekräfta kategori</h2>
+      <p class="sm muted">4 gissade eller okategoriserade</p>
+    </div>
+    <ul class="card rv">
+      <li>
+        <div class="main">
+          <span class="badge" style="--c: var(--c-food)">🛒</span>
+          <span class="txt">
+            <b class="trunc">ICA Maxi Lindhagen</b>
+            <span class="sm muted row" style="gap: 6px"
+              >28 nov · Coop Mastercard <span class="pill pill-neutral">50/50</span></span
+            >
+            <span class="guess-tag" style="--c: var(--c-food)"><i>🛒</i>Gissad: Livsmedel</span>
+          </span>
+          <span class="amount">−432,50 kr</span>
+        </div>
+        <div class="acts">
+          <button class="btn btn-positive btn-sm">Stämmer</button
+          ><button class="btn btn-secondary btn-sm">Ändra</button
+          ><button class="btn btn-secondary btn-sm hl">Mer</button>
+        </div>
+      </li>
+      <li>
+        <div class="main">
+          <span class="badge none">?</span>
+          <span class="txt">
+            <b class="trunc">Swish Johan Ek</b>
+            <span class="sm muted">27 nov · Swedbank Lön</span>
+            <span class="guess-tag none">Ingen gissning</span>
+          </span>
+          <span class="amount pos">+215,00 kr</span>
+        </div>
+        <div class="acts">
+          <button class="btn btn-secondary btn-sm">Välj kategori</button
+          ><button class="btn btn-secondary btn-sm hl">Mer</button>
+        </div>
+      </li>
+      <li>
+        <div class="main">
+          <span class="badge" style="--c: var(--c-home)">⌂</span>
+          <span class="txt">
+            <b class="trunc">Telia Bredband</b>
+            <span class="sm muted row" style="gap: 6px"
+              >25 nov · Swedbank Lön <span class="pill pill-neutral">Hushåll</span></span
+            >
+            <span class="guess-tag" style="--c: var(--c-home)"><i>⌂</i>Gissad: Bredband</span>
+          </span>
+          <span class="amount">−399,00 kr</span>
+        </div>
+        <div class="acts">
+          <button class="btn btn-positive btn-sm">Stämmer</button
+          ><button class="btn btn-secondary btn-sm">Ändra</button
+          ><button class="btn btn-secondary btn-sm hl">Mer</button>
+        </div>
+      </li>
+      <li>
+        <div class="main">
+          <span class="badge none pend">?</span>
+          <span class="txt">
+            <b class="trunc">Apotek Hjärtat</b>
+            <span class="sm muted">24 nov · Coop Mastercard</span>
+            <span class="guess-tag none">Ingen gissning</span>
+          </span>
+          <span class="amount">−189,00 kr</span>
+        </div>
+        <div class="acts">
+          <button class="btn btn-secondary btn-sm">Välj kategori</button
+          ><button class="btn btn-secondary btn-sm hl">Mer</button>
+        </div>
+      </li>
+    </ul>
+  </div>
+</template>
+
+<!-- Purchase, sections reused below -->
+<template id="buy-head">
+  <div class="grip"></div>
+  <div class="sh-head">
+    <h3 class="trunc">ICA Maxi Lindhagen</h3>
+    <button class="x" aria-label="Stäng">✕</button>
+  </div>
+</template>
+<template id="buy-sum">
+  <div class="sum">
+    <span class="amount">−432,50 kr</span>
+    <span class="sm muted" style="text-align: right">28 nov · Coop Mastercard<br />Bokförd</span>
+  </div>
+</template>
+<template id="buy-share">
+  <div class="sec">
+    <div class="row between">
+      <h4 class="sec-h" style="margin: 0">Andel</h4>
+      <span class="sm muted">Från underkategorin</span>
+    </div>
+    <div class="segmented">
+      <button>Alex</button><button aria-pressed="true">50/50</button><button>Hushåll</button
+      ><button>Kim</button>
+    </div>
+    <div class="sharebar"><span style="width: 50%"></span></div>
+    <div class="parts">
+      <span><span class="muted">Min andel</span><span class="amount">−216,25 kr</span></span>
+      <span><span class="muted">Kims andel</span><span class="amount">−216,25 kr</span></span>
+    </div>
+  </div>
+</template>
+<template id="buy-foot">
+  <div class="sh-foot">
+    <button class="btn btn-ghost">Öppna transaktionen</button>
+    <button class="btn btn-primary">Stäng</button>
+  </div>
+</template>
+
+<template id="s-buy-open">
+  <div class="scene">
+    <div class="behind" data-use="list-phone"></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <slot data-use="buy-head"></slot>
+      <div class="sh-body">
+        <slot data-use="buy-sum"></slot>
+        <div class="sec">
+          <div class="row between">
+            <h4 class="sec-h" style="margin: 0">Kategori</h4>
+          </div>
+          <div class="row">
+            <span class="badge lg" style="--c: var(--c-food)">🛒</span>
+            <span class="grow muted">Mat / Livsmedel</span>
+            <span class="pill pill-guess">Gissad</span>
+            <button class="btn btn-secondary btn-sm">Ändra</button>
+          </div>
+          <div class="guessbar">
+            Stämmer gissningen?
+            <button class="btn btn-positive btn-sm">Stämmer</button>
+          </div>
+        </div>
+        <slot data-use="buy-share"></slot>
+      </div>
+      <slot data-use="buy-foot"></slot>
+    </div>
+  </div>
+</template>
+
+<template id="s-buy-cat">
+  <div class="scene">
+    <div class="behind" data-use="list-phone"></div>
+    <div class="scrim"></div>
+    <div class="sheet tall">
+      <slot data-use="buy-head"></slot>
+      <div class="sh-body">
+        <slot data-use="buy-sum"></slot>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Kategori</h4>
+          <div class="row">
+            <span class="badge lg" style="--c: var(--c-food)">🛒</span>
+            <span class="grow muted">Mat / Livsmedel</span>
+            <span class="pill pill-guess">Gissad</span>
+            <button class="btn btn-secondary btn-sm">Stäng</button>
+          </div>
+          <div class="field">⌕ <span>Sök kategori</span></div>
+          <div class="tiles">
+            <div class="tile on"><span class="badge" style="--c: var(--c-food)">🛒</span>Mat</div>
+            <div class="tile"><span class="badge" style="--c: var(--c-eat)">◆</span>Nöje</div>
+            <div class="tile"><span class="badge" style="--c: var(--c-home)">⌂</span>Boende</div>
+            <div class="tile"><span class="badge" style="--c: var(--c-health)">✚</span>Hälsa</div>
+            <div class="tile"><span class="badge" style="--c: #a78bfa">⇄</span>Överföring</div>
+            <div class="tile"><span class="badge" style="--c: #94a3b8">…</span>Övrigt</div>
+          </div>
+          <div class="chips">
+            <span class="chip on" style="--c: var(--c-food)"><i>🛒</i>Livsmedel</span>
+            <span class="chip" style="--c: var(--c-food)"><i>☕</i>Fika</span>
+            <span class="chip" style="--c: var(--c-food)"><i>🍽</i>Restaurang</span>
+            <span class="chip" style="--c: var(--c-food)"><i>🥡</i>Hämtmat</span>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="row between">
+            <h4 class="sec-h" style="margin: 0">Andel</h4>
+            <span class="sm muted">Från underkategorin</span>
+          </div>
+        </div>
+      </div>
+      <slot data-use="buy-foot"></slot>
+    </div>
+  </div>
+</template>
+
+<template id="s-buy-done">
+  <div class="scene">
+    <div class="behind" data-use="list-phone"></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <slot data-use="buy-head"></slot>
+      <div class="sh-body">
+        <slot data-use="buy-sum"></slot>
+        <div class="done-note">✓ Bekräftad. Raden försvinner från listan när du stänger.</div>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Kategori</h4>
+          <div class="row">
+            <span class="badge lg" style="--c: var(--c-food)">🛒</span>
+            <span class="grow">Mat / Livsmedel</span>
+            <button class="btn btn-secondary btn-sm">Ändra</button>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="row between">
+            <h4 class="sec-h" style="margin: 0">Andel</h4>
+            <span class="sm muted">Egen andel</span>
+          </div>
+          <div class="segmented">
+            <button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button
+            ><button>Kim</button>
+          </div>
+          <div class="sharebar"><span style="width: 100%"></span></div>
+          <div class="parts">
+            <span><span class="muted">Min andel</span><span class="amount">−432,50 kr</span></span>
+            <span><span class="muted">Kims andel</span><span class="amount">0,00 kr</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="sh-foot">
+        <button class="btn btn-ghost">Öppna transaktionen</button>
+        <button class="btn btn-primary">Klar</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- Refund -->
+<template id="ref-head">
+  <div class="grip"></div>
+  <div class="sh-head">
+    <h3 class="trunc">Swish Johan Ek</h3>
+    <button class="x" aria-label="Stäng">✕</button>
+  </div>
+</template>
+<template id="ref-sum">
+  <div class="sum">
+    <span class="amount pos">+215,00 kr</span>
+    <span class="sm muted" style="text-align: right">27 nov · Swedbank Lön<br />Bokförd</span>
+  </div>
+</template>
+
+<template id="s-ref-open">
+  <div class="scene">
+    <div class="behind" data-use="list-phone"></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <slot data-use="ref-head"></slot>
+      <div class="sh-body">
+        <slot data-use="ref-sum"></slot>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Kategori</h4>
+          <div class="row">
+            <span class="badge lg none">?</span>
+            <span class="grow">Okategoriserad</span>
+            <button class="btn btn-secondary btn-sm">Ändra</button>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="row between">
+            <h4 class="sec-h" style="margin: 0">Andel</h4>
+            <span class="sm muted">Standard</span>
+          </div>
+          <div class="segmented">
+            <button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button
+            ><button>Kim</button>
+          </div>
+        </div>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Återbetalning?</h4>
+          <p class="sm muted">Betalar den tillbaka ett köp? Kvitta den, så räknas köpet netto.</p>
+          <button class="btn btn-secondary btn-sm hl" style="align-self: flex-start">
+            Kvitta mot köp
+          </button>
+        </div>
+      </div>
+      <div class="sh-foot">
+        <button class="btn btn-ghost">Öppna transaktionen</button>
+        <button class="btn btn-primary">Stäng</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="s-ref-pick">
+  <div class="scene">
+    <div class="behind" data-use="list-phone"></div>
+    <div class="scrim"></div>
+    <div class="sheet tall">
+      <div class="grip"></div>
+      <div class="sh-head back">
+        <button class="bk" aria-label="Tillbaka">←</button>
+        <h3>Kvitta mot köp</h3>
+        <button class="x" aria-label="Stäng">✕</button>
+      </div>
+      <div class="sh-body">
+        <p class="sm muted" style="padding-left: 36px">
+          Swish Johan Ek · <span class="pos">+215,00 kr</span>
+        </p>
+        <div class="field">⌕ <span>Sök köp</span></div>
+        <ul style="display: flex; flex-direction: column; gap: 4px">
+          <li class="txrow">
+            <span class="t"
+              ><b class="trunc">Restaurang Tranan</b><span class="sm muted">22 nov</span></span
+            ><span class="amount">−860,00 kr</span><span class="plus">+</span>
+          </li>
+          <li class="txrow">
+            <span class="t"
+              ><b class="trunc">ICA Nära Odenplan</b><span class="sm muted">20 nov</span></span
+            ><span class="amount">−215,00 kr</span><span class="plus">+</span>
+          </li>
+          <li class="txrow">
+            <span class="t"
+              ><b class="trunc">Pizzeria Vesuvio</b><span class="sm muted">15 nov</span></span
+            ><span class="amount">−420,00 kr</span><span class="plus">+</span>
+          </li>
+          <li class="txrow">
+            <span class="t"
+              ><b class="trunc">SJ Biljett Göteborg</b><span class="sm muted">12 nov</span></span
+            ><span style="display: flex; flex-direction: column; align-items: flex-end"
+              ><span class="amount">−1 290,00 kr</span
+              ><span class="amount sm muted">−645,00 kr kvar</span></span
+            ><span class="plus">+</span>
+          </li>
+        </ul>
+      </div>
+      <div class="sh-foot">
+        <button class="btn btn-ghost">Avbryt</button>
+        <button class="btn btn-primary" disabled>Spara</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="s-ref-amount">
+  <div class="scene">
+    <div class="behind" data-use="list-phone"></div>
+    <div class="scrim"></div>
+    <div class="sheet tall">
+      <div class="grip"></div>
+      <div class="sh-head back">
+        <button class="bk" aria-label="Tillbaka">←</button>
+        <h3>Kvitta mot köp</h3>
+        <button class="x" aria-label="Stäng">✕</button>
+      </div>
+      <div class="sh-body">
+        <p class="sm muted" style="padding-left: 36px">
+          Swish Johan Ek · <span class="pos">+215,00 kr</span>
+        </p>
+        <div class="sec">
+          <h4 class="sm muted" style="margin: 0; font-family: var(--font-sans); font-weight: 500">
+            Kvittat belopp
+          </h4>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <div class="row">
+              <b class="grow" style="font-weight: 500">Restaurang Tranan</b
+              ><span class="muted">✕</span>
+            </div>
+            <div class="row between">
+              <span class="sm muted">22 nov · −860,00 kr</span>
+              <span class="field amt">215,00 <small>kr</small></span>
+            </div>
+          </div>
+          <p class="row between sm" style="border-top: 1px solid var(--line); padding-top: 12px">
+            <span class="muted">Kvar att fördela</span><span class="amount">0,00 kr</span>
+          </p>
+        </div>
+        <div class="sec">
+          <h4 class="sm muted" style="margin: 0; font-family: var(--font-sans); font-weight: 500">
+            Lägg till köp
+          </h4>
+          <div class="field">⌕ <span>Sök köp</span></div>
+          <ul style="display: flex; flex-direction: column; gap: 4px">
+            <li class="txrow">
+              <span class="t"
+                ><b class="trunc">ICA Nära Odenplan</b><span class="sm muted">20 nov</span></span
+              ><span class="amount">−215,00 kr</span><span class="plus">+</span>
+            </li>
+            <li class="txrow">
+              <span class="t"
+                ><b class="trunc">Pizzeria Vesuvio</b><span class="sm muted">15 nov</span></span
+              ><span class="amount">−420,00 kr</span><span class="plus">+</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="sh-foot">
+        <button class="btn btn-ghost">Avbryt</button>
+        <button class="btn btn-primary hl">Spara</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="s-ref-done">
+  <div class="scene">
+    <div class="behind" data-use="list-phone"></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <slot data-use="ref-head"></slot>
+      <div class="sh-body">
+        <slot data-use="ref-sum"></slot>
+        <div class="done-note">
+          ✓ Kvittad mot Restaurang Tranan. Raden försvinner från listan när du stänger.
+        </div>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Kategori</h4>
+          <div class="row">
+            <span class="badge lg" style="--c: var(--c-food)">🍽</span>
+            <span class="grow">Mat / Restaurang</span>
+          </div>
+          <p class="sm muted">Följer köpets kategori.</p>
+        </div>
+        <div class="sec">
+          <div class="row between">
+            <h4 class="sec-h" style="margin: 0">Andel</h4>
+            <span class="sm muted">Följer köpet</span>
+          </div>
+          <span class="link">Restaurang Tranan →</span>
+          <div class="sharebar"><span style="width: 50%"></span></div>
+          <div class="parts">
+            <span
+              ><span class="muted">Min andel</span><span class="amount pos">+107,50 kr</span></span
+            >
+            <span
+              ><span class="muted">Kims andel</span><span class="amount pos">+107,50 kr</span></span
+            >
+          </div>
+        </div>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Kvittad mot</h4>
+          <div class="txrow">
+            <span class="t"
+              ><b class="trunc">Restaurang Tranan</b
+              ><span class="sm muted">22 nov · Restaurang</span></span
+            ><span class="amount pos">215,00 kr</span>
+          </div>
+          <div class="row" style="gap: 8px">
+            <button class="btn btn-secondary btn-sm">Ändra kvittning</button>
+            <button class="btn btn-ghost btn-sm">Ta bort kvittning</button>
+          </div>
+        </div>
+      </div>
+      <div class="sh-foot">
+        <button class="btn btn-ghost">Öppna transaktionen</button>
+        <button class="btn btn-primary">Klar</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="s-closed">
+  <div class="scene">
+    <div class="pg">
+      <h1 class="ph-title">Att granska</h1>
+      <p class="ph-sub">2 kvar att bekräfta</p>
+      <div class="progress"><span style="width: 67%"></span></div>
+      <div>
+        <h2 class="sec-h">Bekräfta kategori</h2>
+        <p class="sm muted">2 gissade eller okategoriserade</p>
+      </div>
+      <ul class="card rv">
+        <li class="leaving">
+          <div class="main">
+            <span class="badge" style="--c: var(--c-food)">🛒</span>
+            <span class="txt"><b class="trunc">ICA Maxi Lindhagen</b></span>
+          </div>
+        </li>
+        <li class="leaving">
+          <div class="main">
+            <span class="badge" style="--c: var(--c-food)">🍽</span>
+            <span class="txt"><b class="trunc">Swish Johan Ek</b></span>
+          </div>
+        </li>
+        <li>
+          <div class="main">
+            <span class="badge" style="--c: var(--c-home)">⌂</span>
+            <span class="txt">
+              <b class="trunc">Telia Bredband</b>
+              <span class="sm muted row" style="gap: 6px"
+                >25 nov · Swedbank Lön <span class="pill pill-neutral">Hushåll</span></span
+              >
+              <span class="guess-tag" style="--c: var(--c-home)"><i>⌂</i>Gissad: Bredband</span>
+            </span>
+            <span class="amount">−399,00 kr</span>
+          </div>
+          <div class="acts">
+            <button class="btn btn-positive btn-sm">Stämmer</button
+            ><button class="btn btn-secondary btn-sm">Ändra</button
+            ><button class="btn btn-secondary btn-sm">Mer</button>
+          </div>
+        </li>
+        <li>
+          <div class="main">
+            <span class="badge none pend">?</span>
+            <span class="txt">
+              <b class="trunc">Swish Lisa Berg</b>
+              <span class="sm muted">1 dec · Swedbank Lön</span>
+              <span class="guess-tag none">Ingen gissning</span>
+            </span>
+            <span class="amount" style="color: var(--pending)">+150,00 kr</span>
+          </div>
+          <div class="acts">
+            <button class="btn btn-secondary btn-sm">Välj kategori</button
+            ><button class="btn btn-secondary btn-sm">Mer</button>
+          </div>
+        </li>
+      </ul>
+    </div>
+    <div class="toast">
+      <span class="ok">✓</span
+      ><span class="grow">Swish Johan Ek kvittades mot Restaurang Tranan</span>
+    </div>
+    <nav class="tabbar">
+      <span><b></b>Översikt</span><span><b></b>Transaktioner</span
+      ><span class="on"><b></b>Granska</span><span><b></b>Delat</span><span><b></b>Mer</span>
+    </nav>
+  </div>
+</template>
+
+<template id="s-pending">
+  <div class="scene">
+    <div class="behind" data-use="s-closed-bg"></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="grip"></div>
+      <div class="sh-head">
+        <h3 class="trunc">Swish Lisa Berg</h3>
+        <button class="x" aria-label="Stäng">✕</button>
+      </div>
+      <div class="sh-body">
+        <div class="sum">
+          <span class="amount" style="color: var(--pending)">+150,00 kr</span>
+          <span class="sm muted" style="text-align: right"
+            >1 dec · Swedbank Lön<br /><span class="pill pill-pending">Reserverad</span></span
+          >
+        </div>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Kategori</h4>
+          <div class="row">
+            <span class="badge lg none pend">?</span>
+            <span class="grow">Okategoriserad</span>
+            <button class="btn btn-secondary btn-sm">Ändra</button>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="row between">
+            <h4 class="sec-h" style="margin: 0">Andel</h4>
+            <span class="sm muted">Standard</span>
+          </div>
+          <div class="segmented">
+            <button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button
+            ><button>Kim</button>
+          </div>
+        </div>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Återbetalning?</h4>
+          <p class="sm muted">Kan kvittas mot ett köp när banken har bokfört den.</p>
+        </div>
+      </div>
+      <div class="sh-foot">
+        <button class="btn btn-ghost">Öppna transaktionen</button>
+        <button class="btn btn-primary">Stäng</button>
+      </div>
+    </div>
+  </div>
+</template>
+<template id="s-closed-bg">
+  <div class="pg">
+    <h1 class="ph-title">Att granska</h1>
+    <p class="ph-sub">2 kvar att bekräfta</p>
+    <div class="progress"><span style="width: 67%"></span></div>
+  </div>
+</template>
+
+<template id="details">
+  <div class="scene" style="height: 560px">
+    <div class="pg">
+      <span class="btn btn-ghost btn-sm" style="align-self: flex-start; padding-left: 0"
+        >← Att granska <span class="anno">var: ← Transaktioner</span></span
+      >
+      <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div class="row" style="align-items: flex-start">
+          <span class="badge" style="--c: var(--c-food); width: 52px; height: 52px; font-size: 22px"
+            >🛒</span
+          >
+          <h1 class="ph-title" style="font-size: 24px">ICA Maxi Lindhagen</h1>
+        </div>
+        <p class="amount" style="font-size: 34px">−432,50 kr</p>
+        <div class="row" style="gap: 6px">
+          <span class="pill pill-neutral">Bokförd</span
+          ><span class="pill pill-neutral">Delad · 50/50</span>
+        </div>
+      </div>
+      <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <h2 class="sec-h">Kategori</h2>
+        <div class="row">
+          <span class="badge lg" style="--c: var(--c-food)">🛒</span>
+          <span class="grow muted">Mat / Livsmedel</span>
+          <span class="pill pill-guess">Gissad</span>
+          <button class="btn btn-secondary btn-sm">Ändra</button>
+        </div>
+        <p class="sm muted">Samma komponent som i Mer-arket.</p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="desk-open">
+  <div class="scene" style="height: 760px">
+    <div class="behind" data-use="list-desk"></div>
+    <div class="scrim"></div>
+    <div class="dlg">
+      <div class="sh-head" style="padding-top: 16px">
+        <h3 class="trunc">ICA Maxi Lindhagen</h3>
+        <button class="x" aria-label="Stäng">✕</button>
+      </div>
+      <div class="sh-body">
+        <slot data-use="buy-sum"></slot>
+        <div class="sec">
+          <h4 class="sec-h" style="margin: 0">Kategori</h4>
+          <div class="row">
+            <span class="badge lg" style="--c: var(--c-food)">🛒</span>
+            <span class="grow muted">Mat / Livsmedel</span>
+            <span class="pill pill-guess">Gissad</span>
+            <button class="btn btn-secondary btn-sm">Ändra</button>
+          </div>
+          <div class="guessbar">
+            Stämmer gissningen?
+            <button class="btn btn-positive btn-sm">Stämmer</button>
+          </div>
+        </div>
+        <slot data-use="buy-share"></slot>
+      </div>
+      <slot data-use="buy-foot"></slot>
+    </div>
+  </div>
+</template>
+
+<script>
+  (function () {
+    // ---- Expand a template, resolving <slot data-use> and .behind[data-use] recursively
+    function build(id) {
+      var frag = document.getElementById(id).content.cloneNode(true);
+      frag.querySelectorAll('[data-use]').forEach(function (el) {
+        var inner = build(el.dataset.use);
+        if (el.tagName === 'SLOT') el.replaceWith(inner);
+        else el.appendChild(inner);
+      });
+      return frag;
+    }
+    document.querySelectorAll('.frame[data-tpl]').forEach(function (frame) {
+      frame.appendChild(build(frame.dataset.tpl));
+    });
+
+    // ---- Scale frames to fit their wrapper
+    function fit(frame) {
+      var w = +frame.dataset.w;
+      var wrap = frame.parentElement;
+      var avail = wrap.clientWidth;
+      if (!avail) return;
+      var s = Math.min(1, avail / w);
+      frame.style.width = w + 'px';
+      frame.style.transform = 'scale(' + s + ')';
+      wrap.style.height = Math.ceil(frame.offsetHeight * s) + 'px';
+    }
+    var frames = Array.prototype.slice.call(document.querySelectorAll('.frame[data-w]'));
+    function fitAll() {
+      frames.forEach(fit);
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      var ro = new ResizeObserver(fitAll);
+      frames.forEach(function (f) {
+        ro.observe(f.parentElement);
+      });
+    }
+    window.addEventListener('resize', fitAll);
+    fitAll();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+  })();
+</script>
