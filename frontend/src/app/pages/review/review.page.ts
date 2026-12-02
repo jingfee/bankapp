@@ -1,15 +1,22 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   CATEGORY_PALETTE,
-  type Category,
   type CategoryColour,
   type ReplacementSuggestion,
-  type ShareOption,
   type Transaction,
+  type TransactionDetails,
 } from '@bankapp/shared';
-import { CategoriesService } from '../../categories.service';
-import { CategoryTiles } from '../../category-tiles/category-tiles';
 import { CategoryIconComponent } from '../../category-icon/category-icon';
 import { TransactionCategoryBadge } from '../../category-icon/transaction-category-badge';
 import { ShortDatePipe } from '../../formatting/short-date.pipe';
@@ -25,15 +32,23 @@ import { OfflineDisabled } from '../../offline/offline-disabled';
 import { Offline, saveFailureMessage } from '../../offline/offline.service';
 import { Page } from '../../page/page';
 import { Skeleton } from '../../skeleton/skeleton';
-import { ShareControl } from '../../share-control/share-control';
-import { SharesStore } from '../../stores/shares.store';
+import { Sheet } from '../../sheet/sheet';
+import { ToastService } from '../../toast/toast.service';
+import { FROM_REVIEW } from '../../review-origin';
+import { CategorySection } from '../../transaction-editor/category-section';
+import { OffsetPicker } from '../../transaction-editor/offset-picker';
+import { OffsetSection } from '../../transaction-editor/offset-section';
+import { ShareSection } from '../../transaction-editor/share-section';
 
 /** Rows shown before Visa alla. */
 const VISIBLE_ROWS = 5;
 /** How long a handled row takes to collapse away; matches `.collapsible` in styles.css. */
 const COLLAPSE_MS = 450;
 
-/** Guessed and uncategorised transactions, each with a quick way to settle its category. */
+/**
+ * Guessed and uncategorised transactions, each with a quick way to settle its category: Stämmer
+ * for a guess, and Ändra, which opens a sheet to change the category, the share and the kvittning.
+ */
 @Component({
   selector: 'app-review-page',
   imports: [
@@ -43,13 +58,16 @@ const COLLAPSE_MS = 450;
     MoneyPipe,
     TransactionCategoryBadge,
     CategoryIconComponent,
-    CategoryTiles,
     Page,
     Callout,
     Empty,
     Skeleton,
     OfflineDisabled,
-    ShareControl,
+    Sheet,
+    CategorySection,
+    ShareSection,
+    OffsetSection,
+    OffsetPicker,
   ],
   template: `
     <app-page width="narrow" title="Att granska" [fetchedAt]="fetchedAt()">
@@ -118,6 +136,7 @@ const COLLAPSE_MS = 450;
                           <a
                             data-replacement-row
                             [routerLink]="['/transaktioner', t.id]"
+                            [state]="fromReview"
                             class="flex min-w-0 items-center gap-3 rounded-xl bg-surface-2 p-3"
                           >
                             <app-transaction-category-badge
@@ -201,6 +220,7 @@ const COLLAPSE_MS = 450;
                             />
                             <a
                               [routerLink]="['/transaktioner', t.id]"
+                              [state]="fromReview"
                               class="flex min-w-0 flex-1 flex-col gap-1"
                             >
                               <span data-description class="truncate font-medium">{{
@@ -262,55 +282,13 @@ const COLLAPSE_MS = 450;
                               data-change
                               appOfflineDisabled
                               class="btn btn-secondary btn-sm max-sm:flex-1"
-                              [attr.aria-expanded]="picking() === t.id"
-                              (click)="togglePicker(t)"
+                              aria-haspopup="dialog"
+                              (click)="openEditor(t)"
                             >
-                              {{
-                                picking() === t.id
-                                  ? 'Stäng'
-                                  : t.category
-                                    ? 'Ändra'
-                                    : 'Välj kategori'
-                              }}
-                            </button>
-                            <button
-                              type="button"
-                              data-change-share
-                              appOfflineDisabled
-                              class="btn btn-secondary btn-sm max-sm:flex-1"
-                              [attr.aria-expanded]="sharing() === t.id"
-                              (click)="toggleShare(t)"
-                            >
-                              {{ sharing() === t.id ? 'Stäng' : 'Andel' }}
+                              {{ t.category ? 'Ändra' : 'Välj kategori' }}
                             </button>
                           </div>
                         </div>
-                        @if (sharing() === t.id) {
-                          <div data-share-picker class="mt-3">
-                            <app-share-control
-                              label="Andel"
-                              [value]="shareOf(t)"
-                              [disabled]="savingShare() !== null"
-                              [fullWidth]="true"
-                              [householdDisabled]="ratio() !== undefined && ratio()!.length === 0"
-                              (changed)="saveShare(t, $event)"
-                            />
-                          </div>
-                        }
-                        @if (picking() === t.id) {
-                          <div class="mt-3">
-                            @if (categories(); as list) {
-                              <app-category-tiles
-                                [categories]="list"
-                                [current]="t.category?.subcategory?.id ?? null"
-                                [searchable]="true"
-                                (picked)="save(t, $event)"
-                              />
-                            } @else {
-                              <div aria-busy="true"><app-skeleton shape="card" /></div>
-                            }
-                          </div>
-                        }
                       </div>
                     </div>
                   </li>
@@ -331,6 +309,121 @@ const COLLAPSE_MS = 450;
         }
       }
     </app-page>
+
+    @if (editing(); as t) {
+      <app-sheet
+        [heading]="step() === 'offset' ? 'Kvitta mot köp' : t.description || 'Transaktion'"
+        [dismissible]="!offsetSaving()"
+        (closed)="closeEditor()"
+        (submitted)="step() === 'offset' && offsetPicker()?.save()"
+      >
+        @if (editDetails(); as d) {
+          @if (step() === 'offset') {
+            <app-offset-picker [details]="d" (saved)="onOffsetSaved($event)" />
+          } @else {
+            <div
+              data-edit-summary
+              class="flex shrink-0 items-end justify-between gap-3 border-b border-line pb-4"
+            >
+              <span
+                class="amount text-3xl"
+                [class.text-positive]="d.amount.amount > 0 && d.status === 'booked'"
+                [class.text-pending]="d.status === 'pending'"
+                >{{ d.amount.amount | money: d.amount.currency }}</span
+              >
+              <span class="flex flex-col items-end text-right text-sm text-muted">
+                <span>{{ t.date | shortDate }} · {{ accountLabel(d) }}</span>
+                <span>{{ d.status === 'pending' ? 'Reserverad' : 'Bokförd' }}</span>
+              </span>
+            </div>
+            @if (settled(d)) {
+              <p
+                data-edit-settled
+                aria-live="polite"
+                class="shrink-0 rounded-xl border border-positive/25 bg-positive/10 px-4 py-3 text-sm text-positive"
+              >
+                Klart. Raden försvinner från listan när du stänger.
+              </p>
+            }
+            @if (d.offsets.length === 0) {
+              <app-offset-section
+                [details]="d"
+                [framed]="false"
+                (edit)="step.set('offset')"
+                (changed)="editEdited.set($event)"
+              />
+            }
+            <app-category-section
+              [details]="d"
+              [framed]="false"
+              [startPicking]="!settled(d)"
+              [guessBar]="false"
+              [removable]="false"
+              [searchable]="true"
+              (changed)="editEdited.set($event)"
+            />
+            <app-share-section
+              [details]="d"
+              [framed]="false"
+              [removable]="false"
+              (changed)="editEdited.set($event)"
+            />
+            @if (d.offsets.length > 0) {
+              <app-offset-section
+                [details]="d"
+                [framed]="false"
+                (edit)="step.set('offset')"
+                (changed)="editEdited.set($event)"
+              />
+            }
+          }
+        } @else if (editRead.failed()) {
+          <app-read-failed>Transaktionen kunde inte hämtas. Försök igen senare.</app-read-failed>
+        } @else {
+          <div aria-busy="true" class="flex flex-col gap-4">
+            <app-skeleton shape="card" />
+            <app-skeleton shape="card" />
+          </div>
+        }
+        <ng-container sheet-footer>
+          @if (step() === 'offset') {
+            <button
+              type="button"
+              data-offset-cancel
+              class="btn btn-ghost"
+              [disabled]="offsetSaving()"
+              (click)="step.set('main')"
+            >
+              Avbryt
+            </button>
+            <button
+              type="submit"
+              data-offset-save
+              class="btn btn-primary flex-1"
+              [appOfflineDisabled]="offsetSaving() || !offsetValid()"
+            >
+              Spara kvittning
+            </button>
+          } @else {
+            <a
+              data-open-transaction
+              class="btn btn-ghost"
+              [routerLink]="['/transaktioner', t.id]"
+              [state]="fromReview"
+              >Öppna transaktionen</a
+            >
+            <button
+              type="button"
+              data-edit-done
+              class="btn btn-primary flex-1"
+              (click)="closeEditor()"
+            >
+              {{ editDetails() && settled(editDetails()!) ? 'Klar' : 'Stäng' }}
+            </button>
+          }
+        </ng-container>
+      </app-sheet>
+    }
   `,
 })
 export class ReviewPage {
@@ -339,21 +432,19 @@ export class ReviewPage {
   /** When the device fetched what the page shows; the page says so while offline. */
   protected readonly fetchedAt = computed(() => [this.review.fetchedAt()]);
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
-  private readonly categoryList = inject(CategoriesService);
   private readonly offline = inject(Offline);
+  private readonly toast = inject(ToastService);
+  /** Links to a transaction say they came from here, so its page leads back. */
+  protected readonly fromReview = FROM_REVIEW;
 
   private readonly names = inject(Names).names;
-  protected accountLabel(transaction: Transaction): string {
+  protected accountLabel(transaction: Pick<Transaction, 'account' | 'paidBy'>): string {
     return accountLabel(transaction, this.names());
   }
   /** The share, as the transaction list shows it: left out when the owner bears it all. */
   protected shareBadge(transaction: Transaction): string | null {
-    const option = this.shareOf(transaction);
+    const option = transaction.share.option;
     return option === 'me' ? null : shareLabels(this.names())[option];
-  }
-  /** The share chosen here this visit, until the refreshed review shows it; else the row's own. */
-  protected shareOf(transaction: Transaction): ShareOption {
-    return this.savedShares().get(transaction.id) ?? transaction.share.option;
   }
   protected readonly status = computed(() =>
     this.review.value() !== undefined ? 'ready' : this.review.failed() ? 'failed' : 'loading',
@@ -366,8 +457,13 @@ export class ReviewPage {
   private readonly fadingPairs = signal<ReadonlyMap<number, ReplacementSuggestion>>(new Map());
   protected readonly transactions = computed(() => {
     const read = this.review.value()?.transactions ?? [];
+    // The row being changed in the sheet stays until the sheet closes, even once it is settled.
+    const editing = this.editing();
+    const held = [...this.fading().values(), ...(editing === null ? [] : [editing])];
     return [
-      ...[...this.fading().values()].filter((t) => !read.some((r) => r.id === t.id)),
+      ...held.filter(
+        (t, i) => !read.some((r) => r.id === t.id) && held.findIndex((h) => h.id === t.id) === i,
+      ),
       ...read.filter((t) => !this.dropped().has(t.id)),
     ];
   });
@@ -379,22 +475,28 @@ export class ReviewPage {
     ];
   });
   protected readonly deciding = signal<number | null>(null);
-  protected readonly picking = signal<number | null>(null);
-  /** The row whose share picker is open. */
-  protected readonly sharing = signal<number | null>(null);
-  protected readonly savingShare = signal<number | null>(null);
-  /** Shares chosen here this visit, shown at once; the review read catches up on its own. */
-  private readonly savedShares = signal<ReadonlyMap<number, ShareOption>>(new Map());
-  private readonly sharesStore = inject(SharesStore);
-  /** The household ratio, followed once a share picker has opened: Hushåll needs one. */
-  protected readonly ratio = this.sharesStore.householdRatio;
-  private followingShares = false;
+  /** The row whose Ändra sheet is open. */
+  protected readonly editing = signal<Transaction | null>(null);
+  /** The sheet shows the transaction, or picks the purchases for its kvittning. */
+  protected readonly step = signal<'main' | 'offset'>('main');
+  protected readonly editRead = this.store.details(computed(() => this.editing()?.id.toString()));
+  /** What a change in the sheet answered with, shown until the details are read again. */
+  protected readonly editEdited = linkedSignal<
+    TransactionDetails | undefined,
+    TransactionDetails | null
+  >({ source: this.editRead.value, computation: () => null });
+  protected readonly editDetails = computed(() => {
+    const details = this.editEdited() ?? this.editRead.value();
+    return details !== undefined && details !== null && details.id === this.editing()?.id
+      ? details
+      : null;
+  });
+  protected readonly offsetPicker = viewChild(OffsetPicker);
+  protected readonly offsetSaving = computed(() => this.offsetPicker()?.saving() ?? false);
+  protected readonly offsetValid = computed(() => this.offsetPicker()?.valid() ?? false);
   protected readonly saving = signal<number | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly similarNote = signal<string | null>(null);
-  /** Fetched the first time a picker opens. */
-  protected readonly categories = signal<Category[] | null>(null);
-  private loadingCategories = false;
 
   /** Rows handled this visit that are collapsing away; they leave the lists once done. */
   protected readonly leaving = signal<ReadonlySet<number>>(new Set());
@@ -467,17 +569,10 @@ export class ReviewPage {
   }
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      this.timers.forEach(clearTimeout);
-      if (this.followingShares) this.sharesStore.deactivate();
-    });
-    // A picker left open when the app goes offline closes: a change cannot be made from it.
+    inject(DestroyRef).onDestroy(() => this.timers.forEach(clearTimeout));
+    // A kvittning left open when the app goes offline closes: it cannot be saved.
     effect(() => {
-      if (this.offline.isOffline())
-        untracked(() => {
-          this.picking.set(null);
-          this.sharing.set(null);
-        });
+      if (this.offline.isOffline()) untracked(() => this.step.set('main'));
     });
     effect(() => {
       const value = this.review.value();
@@ -507,58 +602,40 @@ export class ReviewPage {
     });
   }
 
-  protected togglePicker(transaction: Transaction): void {
+  /** Opens the Ändra sheet for the row. */
+  protected openEditor(transaction: Transaction): void {
+    if (this.leaving().has(transaction.id)) return;
     this.error.set(null);
-    this.sharing.set(null);
-    this.picking.update((open) => (open === transaction.id ? null : transaction.id));
-    if (this.picking() === null || this.categories() !== null || this.loadingCategories) return;
-    this.loadingCategories = true;
-    this.categoryList.list().subscribe({
-      next: (list) => {
-        this.categories.set(list);
-        this.loadingCategories = false;
-      },
-      error: () => {
-        this.picking.set(null);
-        this.error.set('Kategorierna kunde inte hämtas. Försök igen senare.');
-        this.loadingCategories = false;
-      },
-    });
+    this.similarNote.set(null);
+    this.step.set('main');
+    this.editing.set(transaction);
   }
 
-  /** Opens or closes the row's share picker; only one picker is open at a time. */
-  protected toggleShare(transaction: Transaction): void {
-    this.error.set(null);
-    this.picking.set(null);
-    this.sharing.update((open) => (open === transaction.id ? null : transaction.id));
-    if (this.sharing() !== null && !this.followingShares) {
-      this.followingShares = true;
-      this.sharesStore.activate();
-    }
+  /**
+   * Settled: the category is confirmed, by the owner or by a kvittning, so the transaction is
+   * no longer asked about.
+   */
+  protected settled(details: TransactionDetails): boolean {
+    return details.offsets.length > 0 || details.category?.confirmed === true;
   }
 
-  /** Sets the transaction's own share; the row stays, as its category is still to be confirmed. */
-  protected saveShare(transaction: Transaction, share: ShareOption): void {
-    if (this.savingShare() !== null) return;
-    if (share === this.shareOf(transaction)) {
-      this.sharing.set(null);
-      return;
-    }
-    this.savingShare.set(transaction.id);
-    this.error.set(null);
-    this.store.setShare(transaction.id, share).subscribe({
-      next: (updated) => {
-        this.savedShares.update((shares) =>
-          new Map(shares).set(transaction.id, updated.share.option),
-        );
-        if (this.sharing() === transaction.id) this.sharing.set(null);
-        this.savingShare.set(null);
-      },
-      error: (error: unknown) => {
-        this.error.set(saveFailureMessage(error, 'Andelen kunde inte sparas. Försök igen.'));
-        this.savingShare.set(null);
-      },
-    });
+  /** Closes the sheet; a row settled in it collapses away now. */
+  protected closeEditor(): void {
+    const transaction = this.editing();
+    if (transaction === null || this.offsetSaving()) return;
+    const details = this.editDetails();
+    this.editing.set(null);
+    this.step.set('main');
+    if (details !== null && this.settled(details) && !this.leaving().has(transaction.id))
+      this.collapse(this.leaving, this.fading, this.dropped, transaction.id, transaction);
+  }
+
+  protected onOffsetSaved(updated: TransactionDetails): void {
+    this.editEdited.set(updated);
+    this.toast.show(
+      updated.offsets.length === 0 ? 'Kvittningen togs bort' : 'Kvittningen sparades',
+    );
+    this.step.set('main');
   }
 
   /** Saves the subcategory as confirmed; the transaction then leaves the list. */
@@ -570,7 +647,6 @@ export class ReviewPage {
     this.store.setCategory(transaction.id, subcategoryId).subscribe({
       next: ({ updatedSimilar }) => {
         this.collapse(this.leaving, this.fading, this.dropped, transaction.id, transaction);
-        if (this.picking() === transaction.id) this.picking.set(null);
         this.saving.set(null);
         this.similarNote.set(similarUpdatedNote(updatedSimilar));
       },
