@@ -938,7 +938,7 @@
 
 <header class="top">
   <div class="top-in">
-    <div class="brand">Bankapp <small>GUI-skiss · Granska, Mer-arket</small></div>
+    <div class="brand">Bankapp <small>GUI-skiss · Granska, Ändra-arket</small></div>
   </div>
 </header>
 
@@ -967,20 +967,25 @@
       <h3>Förslaget</h3>
       <ul>
         <li>
-          Raden får <b>Stämmer · Ändra · Mer</b>. <b>Mer</b> ersätter Andel-knappen och öppnar ett
-          ark med transaktionen.
+          Raden får <b>Stämmer · Ändra</b>, eller bara <b>Välj kategori</b> utan gissning. Andel
+          försvinner från raden.
         </li>
         <li>
-          Arket visar <b>samma delar som transaktionssidan</b>: Kategori, Andel och Kvittning. Det
-          är samma komponenter, så reglerna finns på ett ställe.
+          <b>Ändra öppnar ett ark</b> med transaktionen och kategorivalet redan utfällt. Under det
+          finns Andel och, för en insättning, Kvittning. Det är samma komponenter som på
+          transaktionssidan, så reglerna finns på ett ställe.
+        </li>
+        <li>
+          Ändra en gissning: <b>Ändra → kategori → Klar</b>. Ett tryck mer än i dag, men andel och
+          kvittning finns i samma ark.
         </li>
         <li>
           Allt sparas direkt, som på transaktionssidan. Kvittning är ett eget steg i arket med
           Spara.
         </li>
         <li>
-          När kategorin är bekräftad, med Stämmer, en ny kategori eller en kvittning, stannar arket
-          öppet så att du kan ändra andelen också. Raden fälls ihop <b>när du stänger arket</b>.
+          När kategorin är bekräftad, med en vald kategori eller en kvittning, stannar arket öppet
+          så att du kan ändra andelen också. Raden fälls ihop <b>när du stänger arket</b>.
         </li>
         <li>Ark nerifrån på mobil, dialog i mitten på skrivbord, som Ny transaktion.</li>
       </ul>
@@ -989,7 +994,7 @@
 
   <!-- ======================================================= LIST -->
   <section class="block">
-    <h2>Listan <span>Mer ersätter Andel</span></h2>
+    <h2>Listan <span>Stämmer och Ändra, inget mer</span></h2>
     <div class="frames">
       <figure>
         <figcaption>Mobil <span>375 px</span></figcaption>
@@ -1004,30 +1009,22 @@
 
   <!-- ======================================================= PURCHASE FLOW -->
   <section class="block">
-    <h2>Ett köp <span>ICA Maxi, gissad Livsmedel</span></h2>
+    <h2>Ett köp <span>ICA Maxi, gissad Livsmedel men är hämtmat</span></h2>
     <div class="states">
       <figure>
-        <figcaption><b class="n">1</b>Mer öppnat</figcaption>
-        <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-buy-open"></div></div>
-        <p class="cap">
-          Rubriken är beskrivningen, med belopp, datum och konto under. Kategori och Andel ser ut
-          som på transaktionssidan. Ett köp har ingen Kvittning-del.
-        </p>
-      </figure>
-      <figure>
-        <figcaption><b class="n">2</b>Ändra kategori</figcaption>
+        <figcaption><b class="n">1</b>Ändra öppnat</figcaption>
         <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-buy-cat"></div></div>
         <p class="cap">
-          <b>Ändra</b> fäller ut samma kategorival som på raden, med sökfält. Arket blir högt och
-          rullar.
+          Arket öppnas med <b>kategorivalet utfällt</b>, så nästa tryck är kategorin. Rubriken är
+          beskrivningen, med belopp, datum och konto under. Andel ligger under valet.
         </p>
       </figure>
       <figure>
-        <figcaption><b class="n">3</b>Bekräftad, egen andel</figcaption>
+        <figcaption><b class="n">2</b>Kategori vald, egen andel</figcaption>
         <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-buy-done"></div></div>
         <p class="cap">
-          Efter <b>Stämmer</b> och <b>Alex</b> som andel. Arket stannar öppet och säger att raden
-          försvinner när du stänger. Knappen i foten blir <b>Klar</b>.
+          Efter <b>Hämtmat</b> fälls valet ihop och kategorin är bekräftad. Arket stannar öppet, här
+          med <b>Alex</b> som andel. Knappen i foten blir <b>Klar</b>.
         </p>
       </figure>
     </div>
@@ -1038,15 +1035,15 @@
     <h2>En återbetalning <span>Swish från en vän, kvittas mot middagen</span></h2>
     <div class="states">
       <figure>
-        <figcaption><b class="n">4</b>Mer öppnat</figcaption>
+        <figcaption><b class="n">3</b>Välj kategori öppnat</figcaption>
         <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-ref-open"></div></div>
         <p class="cap">
-          En bokförd insättning får delen <b>Återbetalning?</b> med <b>Kvitta mot köp</b>, som på
-          transaktionssidan.
+          En bokförd insättning får <b>Återbetalning?</b> överst, före kategorin: en kvittning ger
+          den köpets kategori, så då behöver du inte välja någon.
         </p>
       </figure>
       <figure>
-        <figcaption><b class="n">5</b>Kvitta: välj köp</figcaption>
+        <figcaption><b class="n">4</b>Kvitta: välj köp</figcaption>
         <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-ref-pick"></div></div>
         <p class="cap">
           Kvittningen öppnas som ett <b>steg i samma ark</b>, med pil tillbaka i stället för ett ark
@@ -1054,7 +1051,7 @@
         </p>
       </figure>
       <figure>
-        <figcaption><b class="n">6</b>Kvitta: belopp</figcaption>
+        <figcaption><b class="n">5</b>Kvitta: belopp</figcaption>
         <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-ref-amount"></div></div>
         <p class="cap">
           Samma innehåll som dagens Kvittning-ark: kvittat belopp per köp och Kvar att fördela.
@@ -1062,7 +1059,7 @@
         </p>
       </figure>
       <figure>
-        <figcaption><b class="n">7</b>Kvittad</figcaption>
+        <figcaption><b class="n">6</b>Kvittad</figcaption>
         <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-ref-done"></div></div>
         <p class="cap">
           Kategori och andel följer nu köpet och går inte att ändra här. Kvittningen bekräftade
@@ -1070,7 +1067,7 @@
         </p>
       </figure>
       <figure>
-        <figcaption><b class="n">8</b>Arket stängt</figcaption>
+        <figcaption><b class="n">7</b>Arket stängt</figcaption>
         <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-closed"></div></div>
         <p class="cap">
           Båda raderna fälls ihop som när man trycker Stämmer i dag, och förloppet går framåt. En
@@ -1078,10 +1075,11 @@
         </p>
       </figure>
       <figure>
-        <figcaption><b class="n">9</b>Reserverad insättning</figcaption>
+        <figcaption><b class="n">8</b>Reserverad insättning</figcaption>
         <div class="wrap"><div class="frame phone" data-w="375" data-tpl="s-pending"></div></div>
         <p class="cap">
-          Bara bokförda transaktioner kan kvittas. En reserverad visar varför i stället för knappen.
+          Bara bokförda transaktioner kan kvittas. En reserverad säger varför och visar
+          kategorivalet som vanligt.
         </p>
       </figure>
     </div>
@@ -1100,7 +1098,7 @@
         </p>
       </figure>
       <figure>
-        <figcaption>Skrivbord <span>Mer som dialog i mitten</span></figcaption>
+        <figcaption>Skrivbord <span>Ändra som dialog i mitten</span></figcaption>
         <div class="wrap"><div class="frame desk" data-w="1024" data-tpl="desk-open"></div></div>
       </figure>
     </div>
@@ -1109,14 +1107,6 @@
   <div class="open-q">
     <h3>Att bestämma</h3>
     <ul>
-      <li>
-        Ska <b>Andel</b> finnas kvar som egen knapp på raden, bredvid Mer? Förslaget tar bort den så
-        att raden får tre knappar och plats på en rad på mobil.
-      </li>
-      <li>
-        När du väljer en ny kategori i arket: ska arket stanna öppet (som i förslaget) eller stängas
-        direkt, som när du väljer på raden?
-      </li>
       <li>
         Arket får inte Ta bort kategori och Ta bort egen andel. De finns kvar på transaktionssidan.
         Behövs de i arket också?
@@ -1153,8 +1143,7 @@
           </div>
           <div class="acts">
             <button class="btn btn-positive btn-sm">Stämmer</button
-            ><button class="btn btn-secondary btn-sm">Ändra</button
-            ><button class="btn btn-secondary btn-sm hl">Mer</button>
+            ><button class="btn btn-secondary btn-sm hl">Ändra</button>
           </div>
         </li>
         <li>
@@ -1168,8 +1157,7 @@
             <span class="amount pos">+215,00 kr</span>
           </div>
           <div class="acts">
-            <button class="btn btn-secondary btn-sm">Välj kategori</button
-            ><button class="btn btn-secondary btn-sm hl">Mer</button>
+            <button class="btn btn-secondary btn-sm hl">Välj kategori</button>
           </div>
         </li>
         <li>
@@ -1186,8 +1174,7 @@
           </div>
           <div class="acts">
             <button class="btn btn-positive btn-sm">Stämmer</button
-            ><button class="btn btn-secondary btn-sm">Ändra</button
-            ><button class="btn btn-secondary btn-sm hl">Mer</button>
+            ><button class="btn btn-secondary btn-sm hl">Ändra</button>
           </div>
         </li>
       </ul>
@@ -1223,8 +1210,7 @@
         </div>
         <div class="acts">
           <button class="btn btn-positive btn-sm">Stämmer</button
-          ><button class="btn btn-secondary btn-sm">Ändra</button
-          ><button class="btn btn-secondary btn-sm hl">Mer</button>
+          ><button class="btn btn-secondary btn-sm hl">Ändra</button>
         </div>
       </li>
       <li>
@@ -1238,8 +1224,7 @@
           <span class="amount pos">+215,00 kr</span>
         </div>
         <div class="acts">
-          <button class="btn btn-secondary btn-sm">Välj kategori</button
-          ><button class="btn btn-secondary btn-sm hl">Mer</button>
+          <button class="btn btn-secondary btn-sm hl">Välj kategori</button>
         </div>
       </li>
       <li>
@@ -1256,8 +1241,7 @@
         </div>
         <div class="acts">
           <button class="btn btn-positive btn-sm">Stämmer</button
-          ><button class="btn btn-secondary btn-sm">Ändra</button
-          ><button class="btn btn-secondary btn-sm hl">Mer</button>
+          ><button class="btn btn-secondary btn-sm hl">Ändra</button>
         </div>
       </li>
       <li>
@@ -1271,8 +1255,7 @@
           <span class="amount">−189,00 kr</span>
         </div>
         <div class="acts">
-          <button class="btn btn-secondary btn-sm">Välj kategori</button
-          ><button class="btn btn-secondary btn-sm hl">Mer</button>
+          <button class="btn btn-secondary btn-sm hl">Välj kategori</button>
         </div>
       </li>
     </ul>
@@ -1317,32 +1300,49 @@
   </div>
 </template>
 
-<template id="s-buy-open">
-  <div class="scene">
-    <div class="behind" data-use="list-phone"></div>
-    <div class="scrim"></div>
-    <div class="sheet">
-      <slot data-use="buy-head"></slot>
-      <div class="sh-body">
-        <slot data-use="buy-sum"></slot>
-        <div class="sec">
-          <div class="row between">
-            <h4 class="sec-h" style="margin: 0">Kategori</h4>
-          </div>
-          <div class="row">
-            <span class="badge lg" style="--c: var(--c-food)">🛒</span>
-            <span class="grow muted">Mat / Livsmedel</span>
-            <span class="pill pill-guess">Gissad</span>
-            <button class="btn btn-secondary btn-sm">Ändra</button>
-          </div>
-          <div class="guessbar">
-            Stämmer gissningen?
-            <button class="btn btn-positive btn-sm">Stämmer</button>
-          </div>
-        </div>
-        <slot data-use="buy-share"></slot>
-      </div>
-      <slot data-use="buy-foot"></slot>
+<template id="buy-picker">
+  <div class="sec">
+    <h4 class="sec-h" style="margin: 0">Kategori</h4>
+    <div class="row">
+      <span class="badge lg" style="--c: var(--c-food)">🛒</span>
+      <span class="grow muted">Mat / Livsmedel</span>
+      <span class="pill pill-guess">Gissad</span>
+      <button class="btn btn-secondary btn-sm">Stäng</button>
+    </div>
+    <div class="field">⌕ <span>Sök kategori</span></div>
+    <div class="tiles">
+      <div class="tile on"><span class="badge" style="--c: var(--c-food)">🛒</span>Mat</div>
+      <div class="tile"><span class="badge" style="--c: var(--c-eat)">◆</span>Nöje</div>
+      <div class="tile"><span class="badge" style="--c: var(--c-home)">⌂</span>Boende</div>
+      <div class="tile"><span class="badge" style="--c: var(--c-health)">✚</span>Hälsa</div>
+      <div class="tile"><span class="badge" style="--c: #a78bfa">⇄</span>Överföring</div>
+      <div class="tile"><span class="badge" style="--c: #94a3b8">…</span>Övrigt</div>
+    </div>
+    <div class="chips">
+      <span class="chip on" style="--c: var(--c-food)"><i>🛒</i>Livsmedel</span>
+      <span class="chip" style="--c: var(--c-food)"><i>☕</i>Fika</span>
+      <span class="chip" style="--c: var(--c-food)"><i>🍽</i>Restaurang</span>
+      <span class="chip" style="--c: var(--c-food)"><i>🥡</i>Hämtmat</span>
+    </div>
+  </div>
+</template>
+
+<template id="none-picker">
+  <div class="sec">
+    <h4 class="sec-h" style="margin: 0">Kategori</h4>
+    <div class="row">
+      <span class="badge lg none">?</span>
+      <span class="grow">Okategoriserad</span>
+      <button class="btn btn-secondary btn-sm">Stäng</button>
+    </div>
+    <div class="field">⌕ <span>Sök kategori</span></div>
+    <div class="tiles">
+      <div class="tile"><span class="badge" style="--c: var(--c-food)">🛒</span>Mat</div>
+      <div class="tile"><span class="badge" style="--c: var(--c-eat)">◆</span>Nöje</div>
+      <div class="tile"><span class="badge" style="--c: var(--c-home)">⌂</span>Boende</div>
+      <div class="tile"><span class="badge" style="--c: var(--c-health)">✚</span>Hälsa</div>
+      <div class="tile"><span class="badge" style="--c: #a78bfa">⇄</span>Överföring</div>
+      <div class="tile"><span class="badge" style="--c: #94a3b8">…</span>Övrigt</div>
     </div>
   </div>
 </template>
@@ -1355,36 +1355,8 @@
       <slot data-use="buy-head"></slot>
       <div class="sh-body">
         <slot data-use="buy-sum"></slot>
-        <div class="sec">
-          <h4 class="sec-h" style="margin: 0">Kategori</h4>
-          <div class="row">
-            <span class="badge lg" style="--c: var(--c-food)">🛒</span>
-            <span class="grow muted">Mat / Livsmedel</span>
-            <span class="pill pill-guess">Gissad</span>
-            <button class="btn btn-secondary btn-sm">Stäng</button>
-          </div>
-          <div class="field">⌕ <span>Sök kategori</span></div>
-          <div class="tiles">
-            <div class="tile on"><span class="badge" style="--c: var(--c-food)">🛒</span>Mat</div>
-            <div class="tile"><span class="badge" style="--c: var(--c-eat)">◆</span>Nöje</div>
-            <div class="tile"><span class="badge" style="--c: var(--c-home)">⌂</span>Boende</div>
-            <div class="tile"><span class="badge" style="--c: var(--c-health)">✚</span>Hälsa</div>
-            <div class="tile"><span class="badge" style="--c: #a78bfa">⇄</span>Överföring</div>
-            <div class="tile"><span class="badge" style="--c: #94a3b8">…</span>Övrigt</div>
-          </div>
-          <div class="chips">
-            <span class="chip on" style="--c: var(--c-food)"><i>🛒</i>Livsmedel</span>
-            <span class="chip" style="--c: var(--c-food)"><i>☕</i>Fika</span>
-            <span class="chip" style="--c: var(--c-food)"><i>🍽</i>Restaurang</span>
-            <span class="chip" style="--c: var(--c-food)"><i>🥡</i>Hämtmat</span>
-          </div>
-        </div>
-        <div class="sec">
-          <div class="row between">
-            <h4 class="sec-h" style="margin: 0">Andel</h4>
-            <span class="sm muted">Från underkategorin</span>
-          </div>
-        </div>
+        <slot data-use="buy-picker"></slot>
+        <slot data-use="buy-share"></slot>
       </div>
       <slot data-use="buy-foot"></slot>
     </div>
@@ -1399,12 +1371,12 @@
       <slot data-use="buy-head"></slot>
       <div class="sh-body">
         <slot data-use="buy-sum"></slot>
-        <div class="done-note">✓ Bekräftad. Raden försvinner från listan när du stänger.</div>
+        <div class="done-note">✓ Hämtmat sparad. Raden försvinner från listan när du stänger.</div>
         <div class="sec">
           <h4 class="sec-h" style="margin: 0">Kategori</h4>
           <div class="row">
-            <span class="badge lg" style="--c: var(--c-food)">🛒</span>
-            <span class="grow">Mat / Livsmedel</span>
+            <span class="badge lg" style="--c: var(--c-food)">🥡</span>
+            <span class="grow">Mat / Hämtmat</span>
             <button class="btn btn-secondary btn-sm">Ändra</button>
           </div>
         </div>
@@ -1451,35 +1423,20 @@
   <div class="scene">
     <div class="behind" data-use="list-phone"></div>
     <div class="scrim"></div>
-    <div class="sheet">
+    <div class="sheet tall">
       <slot data-use="ref-head"></slot>
       <div class="sh-body">
         <slot data-use="ref-sum"></slot>
         <div class="sec">
-          <h4 class="sec-h" style="margin: 0">Kategori</h4>
-          <div class="row">
-            <span class="badge lg none">?</span>
-            <span class="grow">Okategoriserad</span>
-            <button class="btn btn-secondary btn-sm">Ändra</button>
-          </div>
-        </div>
-        <div class="sec">
-          <div class="row between">
-            <h4 class="sec-h" style="margin: 0">Andel</h4>
-            <span class="sm muted">Standard</span>
-          </div>
-          <div class="segmented">
-            <button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button
-            ><button>Kim</button>
-          </div>
-        </div>
-        <div class="sec">
           <h4 class="sec-h" style="margin: 0">Återbetalning?</h4>
-          <p class="sm muted">Betalar den tillbaka ett köp? Kvitta den, så räknas köpet netto.</p>
+          <p class="sm muted">
+            Betalar den tillbaka ett köp? Kvitta den, så får den köpets kategori.
+          </p>
           <button class="btn btn-secondary btn-sm hl" style="align-self: flex-start">
             Kvitta mot köp
           </button>
         </div>
+        <slot data-use="none-picker"></slot>
       </div>
       <div class="sh-foot">
         <button class="btn btn-ghost">Öppna transaktionen</button>
@@ -1693,8 +1650,7 @@
           </div>
           <div class="acts">
             <button class="btn btn-positive btn-sm">Stämmer</button
-            ><button class="btn btn-secondary btn-sm">Ändra</button
-            ><button class="btn btn-secondary btn-sm">Mer</button>
+            ><button class="btn btn-secondary btn-sm">Ändra</button>
           </div>
         </li>
         <li>
@@ -1708,8 +1664,7 @@
             <span class="amount" style="color: var(--pending)">+150,00 kr</span>
           </div>
           <div class="acts">
-            <button class="btn btn-secondary btn-sm">Välj kategori</button
-            ><button class="btn btn-secondary btn-sm">Mer</button>
+            <button class="btn btn-secondary btn-sm">Välj kategori</button>
           </div>
         </li>
       </ul>
@@ -1729,7 +1684,7 @@
   <div class="scene">
     <div class="behind" data-use="s-closed-bg"></div>
     <div class="scrim"></div>
-    <div class="sheet">
+    <div class="sheet tall">
       <div class="grip"></div>
       <div class="sh-head">
         <h3 class="trunc">Swish Lisa Berg</h3>
@@ -1743,27 +1698,10 @@
           >
         </div>
         <div class="sec">
-          <h4 class="sec-h" style="margin: 0">Kategori</h4>
-          <div class="row">
-            <span class="badge lg none pend">?</span>
-            <span class="grow">Okategoriserad</span>
-            <button class="btn btn-secondary btn-sm">Ändra</button>
-          </div>
-        </div>
-        <div class="sec">
-          <div class="row between">
-            <h4 class="sec-h" style="margin: 0">Andel</h4>
-            <span class="sm muted">Standard</span>
-          </div>
-          <div class="segmented">
-            <button aria-pressed="true">Alex</button><button>50/50</button><button>Hushåll</button
-            ><button>Kim</button>
-          </div>
-        </div>
-        <div class="sec">
           <h4 class="sec-h" style="margin: 0">Återbetalning?</h4>
           <p class="sm muted">Kan kvittas mot ett köp när banken har bokfört den.</p>
         </div>
+        <slot data-use="none-picker"></slot>
       </div>
       <div class="sh-foot">
         <button class="btn btn-ghost">Öppna transaktionen</button>
@@ -1807,14 +1745,14 @@
           <span class="pill pill-guess">Gissad</span>
           <button class="btn btn-secondary btn-sm">Ändra</button>
         </div>
-        <p class="sm muted">Samma komponent som i Mer-arket.</p>
+        <p class="sm muted">Samma komponent som i Ändra-arket.</p>
       </div>
     </div>
   </div>
 </template>
 
 <template id="desk-open">
-  <div class="scene" style="height: 760px">
+  <div class="scene" style="height: 940px">
     <div class="behind" data-use="list-desk"></div>
     <div class="scrim"></div>
     <div class="dlg">
@@ -1824,19 +1762,7 @@
       </div>
       <div class="sh-body">
         <slot data-use="buy-sum"></slot>
-        <div class="sec">
-          <h4 class="sec-h" style="margin: 0">Kategori</h4>
-          <div class="row">
-            <span class="badge lg" style="--c: var(--c-food)">🛒</span>
-            <span class="grow muted">Mat / Livsmedel</span>
-            <span class="pill pill-guess">Gissad</span>
-            <button class="btn btn-secondary btn-sm">Ändra</button>
-          </div>
-          <div class="guessbar">
-            Stämmer gissningen?
-            <button class="btn btn-positive btn-sm">Stämmer</button>
-          </div>
-        </div>
+        <slot data-use="buy-picker"></slot>
         <slot data-use="buy-share"></slot>
       </div>
       <slot data-use="buy-foot"></slot>
