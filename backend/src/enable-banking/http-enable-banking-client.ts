@@ -1,6 +1,7 @@
 import { SignJWT } from 'jose';
 import { createPrivateKey, type KeyObject } from 'node:crypto';
 import { z } from 'zod';
+import { isDay } from '../calendar';
 import {
   RateLimitError,
   type AuthorisationRequest,
@@ -301,6 +302,20 @@ function toAccount(
   };
 }
 
+/**
+ * The day in the entry reference of a booked transaction. Skandia gives no transaction date, but
+ * its references start with when the transaction was made (`2026-12-31-10.15.30.123456`), which on
+ * a day the banks are closed is before the booking date. A pending one is left without, as it may
+ * be upcoming.
+ */
+function madeOn(raw: z.infer<typeof transactionsResponse>['transactions'][number]): string | null {
+  if (raw.status !== 'BOOK' || !raw.booking_date) return null;
+  const day = /^(\d{4}-\d{2}-\d{2})-\d{2}\.\d{2}\.\d{2}\.\d{6}$/.exec(
+    raw.entry_reference ?? '',
+  )?.[1];
+  return day !== undefined && isDay(day) && day <= raw.booking_date ? day : null;
+}
+
 function toTransaction(
   raw: z.infer<typeof transactionsResponse>['transactions'][number],
 ): EnableBankingTransaction {
@@ -322,7 +337,7 @@ function toTransaction(
     currency: raw.transaction_amount.currency,
     bookingDate: raw.booking_date ?? null,
     valueDate: raw.value_date ?? null,
-    transactionDate: raw.transaction_date ?? null,
+    transactionDate: raw.transaction_date ?? madeOn(raw),
     description,
     entryReference: raw.entry_reference ?? null,
     raw: JSON.stringify(raw),

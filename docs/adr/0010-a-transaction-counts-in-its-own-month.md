@@ -10,6 +10,8 @@ We accept that. The overview counts every transaction in its transaction date's 
 
 An earlier version of this ADR let the owner move a transaction to the month just before or after (_Räknas i månad_, #77). It was dropped before it was built: it mattered only for month-to-month comparisons in the overview, a few times a year, and not enough to justify a per-transaction setting and past months whose totals could change.
 
+Amended 2026-12-31: Skandia sends only a booking date, so a transfer made on 31 December was dated 4 January, the next banking day. Its entry reference does start with when the transaction was made, or fell due (`2026-12-31-10.15.30.123456`), so that day is now its transaction date, also for transactions already stored. The rule here is unchanged; bills and transfers at a month end near a weekend or holiday simply land in the right month more often.
+
 ## Considered Options
 
 - **Move a transaction to the month before or after:** the earlier decision; cleaner month comparisons, at the cost of a per-transaction setting, and past months whose totals change when the owner moves a transaction into them.
