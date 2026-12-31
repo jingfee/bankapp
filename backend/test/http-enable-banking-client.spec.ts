@@ -534,6 +534,31 @@ describe('HttpEnableBankingClient', () => {
       });
     });
 
+    it.each([
+      ['a booked transaction', {}, '2026-12-31'],
+      ['one with a transaction date', { transaction_date: '2027-01-02' }, '2027-01-02'],
+      ['a pending one, which may be upcoming', { status: 'PDNG' }, null],
+      ['a day after the booking date', { booking_date: '2026-12-30' }, null],
+      ['an impossible day', { entry_reference: '2026-02-30-10.15.30.123456' }, null],
+      ['another kind of reference', { entry_reference: '2026-12-31-77' }, null],
+    ])('reads when it was made from a Skandia reference: %s', async (_, overrides, expected) => {
+      pages({
+        transactions: [
+          raw({
+            entry_reference: '2026-12-31-10.15.30.123456',
+            booking_date: '2027-01-04',
+            value_date: null,
+            transaction_date: null,
+            ...overrides,
+          }),
+        ],
+      });
+
+      const [transaction] = await client().getTransactions('u1');
+
+      expect(transaction?.transactionDate).toBe(expected);
+    });
+
     it('keeps the raw transaction as the bank returned it', async () => {
       const original = raw({ some_new_field: { nested: true } });
       pages({ transactions: [original] });

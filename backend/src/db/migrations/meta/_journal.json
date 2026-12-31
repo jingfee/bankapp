@@ -218,6 +218,13 @@
       "when": 1796129410269,
       "tag": "0030_drop_settlement_months",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798718213940,
+      "tag": "0031_skandia_transaction_dates",
+      "breakpoints": true
     }
   ]
 }

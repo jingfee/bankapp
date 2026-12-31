@@ -59,7 +59,7 @@ export interface EnableBankingTransaction {
   bookingDate: string | null;
   /** `YYYY-MM-DD`, when the bank says. */
   valueDate: string | null;
-  /** `YYYY-MM-DD`: the day the owner made the transaction, when the bank says. */
+  /** `YYYY-MM-DD`: the day the owner made the transaction, when the bank says, if only in its reference. */
   transactionDate: string | null;
   description: string;
   /** The bank's own identifier for a booked transaction, when it gives one. */

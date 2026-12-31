@@ -102,7 +102,7 @@ A payment the bank has scheduled but that has not happened yet, such as an invoi
 _Avoid_: Pending transaction, reserved
 
 **Transaction date** (sv: _Transaktionsdatum_):
-The day the owner made the transaction, e.g. paid in a shop. Transactions are listed under this day, and the overview counts each one in this day's month (a kvittad refund follows its purchase, ADR 0006); the owner cannot move a transaction to another month (ADR 0010).
+The day the owner made the transaction, e.g. paid in a shop. Skandia gives it only as part of the transaction's reference, so it is read from there. Transactions are listed under this day, and the overview counts each one in this day's month (a kvittad refund follows its purchase, ADR 0006); the owner cannot move a transaction to another month (ADR 0010).
 _Avoid_: Purchase date, date (unqualified)
 
 **Booking date** (sv: _Bokföringsdatum_):
