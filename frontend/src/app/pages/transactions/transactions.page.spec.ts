@@ -732,6 +732,72 @@ describe('TransactionsPage', () => {
       expect(document.querySelector('[data-filter-panel]')).toBeNull();
     });
 
+    it('narrows a chosen category to its subcategories, keeping other categories', async () => {
+      const transfer: Partial<Category> = {
+        id: 9,
+        name: 'Överföring',
+        colour: 'blue',
+        icon: 'shopping-basket',
+        subcategories: [
+          { id: 91, name: 'Kortbetalning', icon: 'shopping-basket' },
+          { id: 92, name: 'Sparande & investeringar', icon: 'shopping-basket' },
+        ],
+      };
+      categories = [food, transfer];
+      const { fixture, page } = await visit({ categories: '4' });
+      (page.querySelector('[data-filter-button]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      const panel = document.querySelector('[data-filter-panel]') as HTMLElement;
+      const button = (selector: string) => panel.querySelector(selector) as HTMLButtonElement;
+      const click = async (selector: string) => {
+        button(selector).click();
+        await fixture.whenStable();
+      };
+      const chosen = () => {
+        const { categories: whole, subcategories } = lastRequest().filters;
+        return { whole, subcategories };
+      };
+      expect(panel.querySelector('[data-subcategories]')).toBeNull();
+
+      await click('[data-category="9"]');
+      expect(chosen()).toEqual({ whole: ['4', '9'], subcategories: [] });
+      expect(button('[data-subcategory="all"]').getAttribute('aria-pressed')).toBe('true');
+
+      await click('[data-subcategory="92"]');
+      expect(chosen()).toEqual({ whole: ['4'], subcategories: ['92'] });
+      expect(button('[data-category="9"]').getAttribute('aria-pressed')).toBe('true');
+      expect(button('[data-subcategory="all"]').getAttribute('aria-pressed')).toBe('false');
+
+      await click('[data-subcategory="92"]');
+      expect(chosen()).toEqual({ whole: ['4', '9'], subcategories: [] });
+
+      await click('[data-subcategory="91"]');
+      await click('[data-category="9"]');
+      expect(chosen()).toEqual({ whole: ['4'], subcategories: [] });
+      expect(panel.querySelector('[data-subcategories]')).toBeNull();
+    });
+
+    it('shows a period as a removable chip only when the dates were chosen by hand', async () => {
+      const { fixture, page } = await visit({});
+      for (const key of ['last7', 'month']) {
+        (page.querySelector(`[data-period="${key}"]`) as HTMLButtonElement).click();
+        await fixture.whenStable();
+        expect(page.querySelector(`[data-period="${key}"]`)?.getAttribute('aria-pressed')).toBe(
+          'true',
+        );
+        expect(page.querySelector('[data-active-chip]')).toBeNull();
+      }
+
+      await TestBed.inject(Router).navigate([], {
+        queryParams: { from: '2025-02-01', to: '2025-02-10' },
+      });
+      await fixture.whenStable();
+      expect(page.querySelectorAll('[data-active-chip]')).toHaveLength(1);
+      expect(page.querySelector('[data-period="custom"]')?.getAttribute('aria-pressed')).toBe(
+        'true',
+      );
+    });
+
     it('shows date inputs when Välj datum is picked in the panel', async () => {
       const { fixture, page } = await visit({});
       (page.querySelector('[data-filter-button]') as HTMLButtonElement).click();

@@ -13,7 +13,7 @@ export interface TransactionFilter {
   /** Whether manual transactions, which have no account, are included in `accountIds`. */
   manual?: boolean;
   categoryIds?: number[];
-  /** Subcategory ids; combines with `categoryIds` by AND. */
+  /** Subcategory ids; a transaction in these or in `categoryIds` matches. */
   subcategoryIds?: number[];
   /** Whether uncategorised transactions are included in `categoryIds`. */
   uncategorised?: boolean;
@@ -123,10 +123,11 @@ export function filterCondition(filter: TransactionFilter): SQL | undefined {
       ),
     );
   }
-  if (filter.categoryIds !== undefined) {
+  if (filter.categoryIds !== undefined || filter.subcategoryIds !== undefined) {
     conditions.push(
       or(
-        inArray(categories.id, filter.categoryIds),
+        filter.categoryIds && inArray(categories.id, filter.categoryIds),
+        filter.subcategoryIds && inArray(transactions.subcategoryId, filter.subcategoryIds),
         // A refund offset against several purchases has their categories, not none (ADR 0019).
         filter.uncategorised
           ? and(
@@ -136,9 +137,6 @@ export function filterCondition(filter: TransactionFilter): SQL | undefined {
           : undefined,
       ),
     );
-  }
-  if (filter.subcategoryIds !== undefined) {
-    conditions.push(inArray(transactions.subcategoryId, filter.subcategoryIds));
   }
   if (filter.kind === 'out') conditions.push(sql`${transactions.amount} < 0`);
   if (filter.kind === 'in') conditions.push(sql`${transactions.amount} > 0`);

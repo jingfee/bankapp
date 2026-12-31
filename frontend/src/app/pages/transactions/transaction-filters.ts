@@ -13,7 +13,7 @@ export interface TransactionFilters {
   accounts: string[];
   /** Category ids, or `none` for uncategorised. */
   categories: string[];
-  /** Subcategory ids; set by links from the overview. */
+  /** Subcategory ids; they add to the categories, so either one matching is enough. */
   subcategories: string[];
   kind: '' | 'out' | 'in';
   /** Bounds of the absolute amount in kronor, or an empty string for none. */

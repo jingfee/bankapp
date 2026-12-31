@@ -146,8 +146,8 @@ export interface PanelAccount {
               type="button"
               class="chip"
               [attr.data-category]="category.id"
-              [attr.aria-pressed]="filters().categories.includes(String(category.id))"
-              (click)="toggle('categories', String(category.id))"
+              [attr.aria-pressed]="categoryOn(category)"
+              (click)="toggleCategory(category)"
             >
               <app-category-icon [icon]="category.icon" [colour]="category.colour" [size]="28" />
               {{ category.name }}
@@ -163,6 +163,38 @@ export interface PanelAccount {
             Okategoriserad
           </button>
         </div>
+        @for (category of openCategories(); track category.id) {
+          <div
+            class="flex flex-col gap-2 border-l-2 border-line pl-3"
+            role="group"
+            [attr.data-subcategories]="category.id"
+            [attr.aria-label]="'Underkategorier i ' + category.name"
+          >
+            <span class="text-xs text-muted">{{ category.name }}</span>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="chip"
+                data-subcategory="all"
+                [attr.aria-pressed]="filters().categories.includes(String(category.id))"
+                (click)="chooseWhole(category)"
+              >
+                Alla
+              </button>
+              @for (subcategory of category.subcategories; track subcategory.id) {
+                <button
+                  type="button"
+                  class="chip"
+                  [attr.data-subcategory]="subcategory.id"
+                  [attr.aria-pressed]="filters().subcategories.includes(String(subcategory.id))"
+                  (click)="toggleSubcategory(category, String(subcategory.id))"
+                >
+                  {{ subcategory.name }}
+                </button>
+              }
+            </div>
+          </div>
+        }
       </section>
       <ng-container sheet-footer>
         <button type="button" data-clear class="btn btn-secondary" (click)="cleared.emit()">
@@ -219,6 +251,52 @@ export class FilterPanel {
     ...this.accounts().map((a) => ({ key: String(a.id), label: a.label })),
     { key: 'manual', label: MANUAL_LABEL },
   ]);
+
+  /** The chosen categories that have subcategories to narrow them to. */
+  protected readonly openCategories = computed(() =>
+    this.categories().filter((c) => c.subcategories.length > 0 && this.categoryOn(c)),
+  );
+
+  /** Whether the whole category or any of its subcategories is chosen. */
+  protected categoryOn(category: Category): boolean {
+    const { categories, subcategories } = this.filters();
+    return (
+      categories.includes(String(category.id)) ||
+      category.subcategories.some((s) => subcategories.includes(String(s.id)))
+    );
+  }
+
+  protected toggleCategory(category: Category): void {
+    if (this.categoryOn(category)) this.change(this.without(category));
+    else this.chooseWhole(category);
+  }
+
+  protected chooseWhole(category: Category): void {
+    const { categories, subcategories } = this.without(category);
+    this.change({ categories: [...categories, String(category.id)], subcategories });
+  }
+
+  /** Narrows the category to its chosen subcategories; with none left it is whole again. */
+  protected toggleSubcategory(category: Category, key: string): void {
+    const own = category.subcategories.map((s) => String(s.id));
+    const chosen = this.filters().subcategories.filter((k) => own.includes(k));
+    const next = chosen.includes(key) ? chosen.filter((k) => k !== key) : [...chosen, key];
+    if (next.length === 0) {
+      this.chooseWhole(category);
+      return;
+    }
+    const { categories, subcategories } = this.without(category);
+    this.change({ categories, subcategories: [...subcategories, ...next] });
+  }
+
+  /** The chosen categories and subcategories, leaving out this category and its own. */
+  private without(category: Category): Pick<TransactionFilters, 'categories' | 'subcategories'> {
+    const own = category.subcategories.map((s) => String(s.id));
+    return {
+      categories: this.filters().categories.filter((k) => k !== String(category.id)),
+      subcategories: this.filters().subcategories.filter((k) => !own.includes(k)),
+    };
+  }
 
   protected change(change: Partial<TransactionFilters>): void {
     this.changed.emit(change);

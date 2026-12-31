@@ -335,7 +335,9 @@ export class TransactionsPage {
   protected readonly activeChips = computed<ActiveChip[]>(() => {
     const f = this.filters();
     const chips: ActiveChip[] = [];
-    if (f.from !== '' || f.to !== '') {
+    // A quick period already shows as its pressed button; only chosen dates need spelling out.
+    const custom = this.periodChips().some((chip) => chip.key === 'custom' && chip.on);
+    if (custom && (f.from !== '' || f.to !== '')) {
       chips.push({
         key: 'period',
         label: this.periodLabel(f),

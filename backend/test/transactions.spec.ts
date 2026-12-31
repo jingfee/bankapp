@@ -235,6 +235,9 @@ describe('GET /api/transactions', () => {
       add({ date: '2026-11-02', description: 'home', subcategoryId: home.subcategoryId });
 
       expect(await descriptions(`?subcategories=${home.subcategoryId}`)).toEqual(['home']);
+      expect(
+        await descriptions(`?categories=${food.categoryId}&subcategories=${home.subcategoryId}`),
+      ).toEqual(['home', 'food']);
       await api(app).get('/api/transactions?subcategories=abc').expect(400);
     });
 
