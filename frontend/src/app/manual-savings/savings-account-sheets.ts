@@ -22,7 +22,7 @@ const LATEST_ENTRIES = 3;
 
 /**
  * The sheets for the savings accounts kept by hand, such as an ISK: add and rename an account,
- * close or reopen it, write a balance entry, and an account's history. It draws nothing of its own;
+ * close, reopen or delete it, write a balance entry, and an account's history. It draws nothing of its own;
  * the Sparande page opens them from the account rows.
  */
 @Component({
@@ -76,6 +76,16 @@ const LATEST_ENTRIES = 3;
                 (click)="reopen(account)"
               >
                 Öppna igen
+              </button>
+              <button
+                appMenuItem
+                type="button"
+                data-delete-account
+                [danger]="true"
+                [appOfflineDisabled]="busy()"
+                (click)="deletingAccount.set(account)"
+              >
+                Ta bort helt…
               </button>
             } @else {
               <button
@@ -384,6 +394,17 @@ const LATEST_ENTRIES = 3;
       </app-sheet>
     }
 
+    @if (deletingAccount(); as account) {
+      <app-confirm
+        [heading]="'Ta bort ' + account.name + ' helt?'"
+        message="Kontot och alla dess saldonoteringar raderas för alltid, även från tidigare månader i diagrammet. Det går inte att ångra."
+        confirmLabel="Ta bort helt"
+        [busy]="busy()"
+        (confirmed)="deleteAccount(account)"
+        (cancelled)="deletingAccount.set(null)"
+      />
+    }
+
     @if (deleting(); as pending) {
       <app-confirm
         heading="Ta bort saldonoteringen?"
@@ -436,6 +457,8 @@ export class SavingsAccountSheets {
   protected readonly entryFormFor = signal<number | null>(null);
   /** The entry being corrected, or null when a new one is being made. */
   protected readonly editingEntry = signal<BalanceEntry | null>(null);
+  /** The closed account waiting for the owner to confirm deleting it for good. */
+  protected readonly deletingAccount = signal<ManualSavingsAccount | null>(null);
   /** The entry waiting for the owner to confirm its removal. */
   protected readonly deleting = signal<{
     account: ManualSavingsAccount;
@@ -577,6 +600,18 @@ export class SavingsAccountSheets {
       this.store.reopen(account.id),
       () => undefined,
       'Kontot kunde inte öppnas igen. Försök igen senare.',
+    );
+  }
+
+  protected deleteAccount(account: ManualSavingsAccount): void {
+    this.run(
+      this.store.delete(account.id),
+      () => {
+        this.deletingAccount.set(null);
+        this.closeHistory();
+      },
+      'Kontot kunde inte tas bort. Försök igen senare.',
+      () => this.deletingAccount.set(null),
     );
   }
 

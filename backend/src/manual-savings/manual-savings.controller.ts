@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import type { ManualSavingsAccount, ManualSavingsResponse } from '@bankapp/shared';
 import { NoSuchBalanceEntry, NoSuchManualSavingsAccount } from '../domain-errors';
 import { parseId } from '../transactions/ids';
@@ -31,6 +31,13 @@ export class ManualSavingsController {
   @Post(':id/reopen')
   reopen(@Param('id') id: string): ManualSavingsAccount {
     return this.savings.reopen(this.accountId(id));
+  }
+
+  /** Deletes a closed account and its history for good. */
+  @Delete(':id')
+  @HttpCode(204)
+  delete(@Param('id') id: string): void {
+    this.savings.delete(this.accountId(id));
   }
 
   @Post(':id/entries')

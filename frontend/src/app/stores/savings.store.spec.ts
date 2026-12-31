@@ -77,4 +77,27 @@ describe('SavingsStore reads', () => {
     if (manual) http.expectOne('/api/manual-savings-accounts').flush(MANUAL);
     else http.expectNone('/api/manual-savings-accounts');
   });
+
+  it('fetches the savings and accounts again after deleting an account', async () => {
+    TestBed.runInInjectionContext(() => {
+      store.savings();
+      store.manualSavings();
+    });
+    await settle();
+    http.expectOne('/api/savings').flush(SAVINGS);
+    http.expectOne('/api/manual-savings-accounts').flush(MANUAL);
+    await settle();
+    const accounts = TestBed.inject(Invalidation).version('accounts');
+    const before = accounts();
+
+    store.delete(7).subscribe();
+    http
+      .expectOne({ method: 'DELETE', url: '/api/manual-savings-accounts/7' })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+
+    http.expectOne('/api/savings').flush(SAVINGS);
+    http.expectOne('/api/manual-savings-accounts').flush(MANUAL);
+    expect(accounts()).toBe(before + 1);
+  });
 });

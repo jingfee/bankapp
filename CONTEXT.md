@@ -53,7 +53,7 @@ A single bank account or card account at a bank, with a balance and transactions
 _Avoid_: Bank account (when a card is meant), login, connection
 
 **Closed account** (sv: _Avslutat konto_):
-An account that a renewal no longer returns, or a manual savings account the owner closed (e.g. a sold-off ISK). It keeps its history and is never deleted, but is no longer synced or asked for balance entries; on the savings view it counts as 0 from the day it closed.
+An account that a renewal no longer returns, or a manual savings account the owner closed (e.g. a sold-off ISK). It keeps its history, but is no longer synced or asked for balance entries; on the savings view it counts as 0 from the day it closed. A closed manual savings account can be deleted for good, with its balance entries (ADR 0013); others are only deleted with their removed bank.
 _Avoid_: Deleted, removed, inactive
 
 **Hidden account** (sv: _Dolt konto_):

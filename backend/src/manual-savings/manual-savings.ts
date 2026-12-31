@@ -10,9 +10,10 @@ import { isDay } from '../calendar';
 import { CLOCK, type Clock } from '../clock';
 import type { AppDatabase } from '../db/database';
 import { DATABASE } from '../db/database.module';
-import { balanceEntries, manualSavingsAccounts } from '../db/schema';
+import { accounts, balanceEntries, manualSavingsAccounts } from '../db/schema';
 import {
   AccountClosed,
+  AccountOpen,
   EntryDateTaken,
   InvalidInput,
   NoSuchBalanceEntry,
@@ -110,6 +111,24 @@ export class ManualSavings {
       .where(eq(manualSavingsAccounts.id, id))
       .run();
     return this.account(id);
+  }
+
+  /**
+   * Deletes a closed account and its balance entries for good (ADR 0013). If it continued a removed
+   * bank's savings account, that one becomes a hidden account: otherwise it would come back on the
+   * Sparande page with the same history, or its transactions would start to count.
+   */
+  delete(id: number): void {
+    if (this.require(id).closedOn === null) throw new AccountOpen();
+    this.db.transaction((tx) => {
+      tx.update(accounts)
+        .set({ savings: false, hidden: true })
+        .where(and(eq(accounts.continuedAs, id), eq(accounts.savings, true)))
+        .run();
+      tx.update(accounts).set({ continuedAs: null }).where(eq(accounts.continuedAs, id)).run();
+      tx.delete(balanceEntries).where(eq(balanceEntries.accountId, id)).run();
+      tx.delete(manualSavingsAccounts).where(eq(manualSavingsAccounts.id, id)).run();
+    });
   }
 
   /** Adds an entry; one for a day that already has one replaces it. */

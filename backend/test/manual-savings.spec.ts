@@ -1,6 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import type { ManualSavingsAccount } from '@bankapp/shared';
+import { eq } from 'drizzle-orm';
 import { createApp } from '../src/app';
+import type { AppDatabase } from '../src/db/database';
+import { DATABASE } from '../src/db/database.module';
+import { accounts, balanceEntries, connections } from '../src/db/schema';
 import { ManualSavings } from '../src/manual-savings/manual-savings';
 import { FakeEnableBankingClient, api as signedIn, testConfig } from './support';
 
@@ -143,6 +147,58 @@ describe('manual savings accounts', () => {
     await post(`/${id}/entries`, { balance: 1 }).expect(409);
     const reopened = await post(`/${id}/reopen`).expect(201);
     expect(reopened.body).toMatchObject({ closedOn: null, balance: 409500 });
+  });
+
+  it('deletes a closed account with its entries for good, and refuses an open one', async () => {
+    const { id } = await isk();
+    const other = await isk();
+    const remove = (which: number) => api().delete(`/api/manual-savings-accounts/${which}`);
+    await remove(id).expect(409);
+    await post(`/${id}/close`).expect(201);
+    await remove(id).expect(204);
+
+    const left = (await api().get('/api/manual-savings-accounts')).body.accounts;
+    expect(left.map((account: ManualSavingsAccount) => account.id)).toEqual([other.id]);
+    const db = app.get<AppDatabase>(DATABASE);
+    expect(
+      db
+        .select()
+        .from(balanceEntries)
+        .all()
+        .map((entry) => entry.accountId),
+    ).toEqual([other.id, other.id]);
+    const savings = (await api().get('/api/savings')).body;
+    expect(savings.accounts).toHaveLength(1);
+    await remove(id).expect(404);
+  });
+
+  it('hides the bank account a deleted account continued, so it does not come back', async () => {
+    const { id } = await isk();
+    const db = app.get<AppDatabase>(DATABASE);
+    db.insert(connections)
+      .values({ id: 1, bankName: 'Swedbank', sessionId: 's', validUntil: new Date(0) })
+      .run();
+    db.insert(accounts)
+      .values({
+        id: 1,
+        connectionId: 1,
+        identificationHash: 'h',
+        uid: 'u',
+        name: 'Sparkonto',
+        type: 'savings',
+        currency: 'SEK',
+        closed: true,
+        savings: true,
+        continuedAs: id,
+      })
+      .run();
+    await post(`/${id}/close`).expect(201);
+    await api().delete(`/api/manual-savings-accounts/${id}`).expect(204);
+    expect(db.select().from(accounts).where(eq(accounts.id, 1)).get()).toMatchObject({
+      savings: false,
+      hidden: true,
+      continuedAs: null,
+    });
   });
 
   it('closes today by default', async () => {

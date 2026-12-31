@@ -377,9 +377,12 @@ export class SparandePage {
     (this.data()?.accounts ?? []).filter((account) => account.closedOn !== null),
   );
 
-  protected readonly chosenKeys = computed<ReadonlySet<string>>(
-    () => this.chosen() ?? new Set((this.data()?.accounts ?? []).map((a) => a.key)),
-  );
+  /** Only accounts that still exist: a chosen one may have been deleted since. */
+  protected readonly chosenKeys = computed<ReadonlySet<string>>(() => {
+    const keys = (this.data()?.accounts ?? []).map((a) => a.key);
+    const chosen = this.chosen();
+    return new Set(chosen === null ? keys : keys.filter((key) => chosen.has(key)));
+  });
   protected readonly allChosen = computed(
     () => this.chosenKeys().size === (this.data()?.accounts.length ?? 0),
   );

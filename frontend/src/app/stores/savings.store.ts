@@ -35,6 +35,8 @@ export abstract class SavingsStore {
     request: CloseManualSavingsAccountRequest,
   ): Observable<ManualSavingsAccount>;
   abstract reopen(id: number): Observable<ManualSavingsAccount>;
+  /** Deletes a closed account and its history for good. */
+  abstract delete(id: number): Observable<void>;
   abstract addEntry(id: number, request: BalanceEntryRequest): Observable<ManualSavingsAccount>;
   abstract updateEntry(
     id: number,
@@ -85,6 +87,11 @@ export class HttpSavingsStore extends SavingsStore {
 
   reopen(id: number): Observable<ManualSavingsAccount> {
     return this.changed(this.http.post<ManualSavingsAccount>(`${BASE}/${id}/reopen`, {}));
+  }
+
+  /** A `banks` fact, as the removed bank's account it may have continued becomes hidden. */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`${BASE}/${id}`).pipe(tap(() => this.invalidation.fire('banks')));
   }
 
   addEntry(id: number, request: BalanceEntryRequest): Observable<ManualSavingsAccount> {

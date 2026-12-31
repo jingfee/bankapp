@@ -57,6 +57,9 @@ export class FakeSavingsStore extends SavingsStore {
   reopen(id: number): Observable<ManualSavingsAccount> {
     return this.recorder.reply('reopen', id);
   }
+  delete(id: number): Observable<void> {
+    return this.recorder.reply('delete', id);
+  }
   addEntry(id: number, request: BalanceEntryRequest): Observable<ManualSavingsAccount> {
     return this.recorder.reply('addEntry', id, request);
   }
