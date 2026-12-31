@@ -143,6 +143,7 @@ interface Chart {
             [columns]="columns()"
             [tip]="tip()"
             [legend]="legend()"
+            [summary]="chosenKeys().size === 0 ? 'Välj minst ett konto att visa.' : null"
             (hovered)="hovered.set($event)"
           >
             <ng-container chart-controls>
@@ -157,7 +158,7 @@ interface Chart {
                   class="chip h-auto min-h-8 py-1 text-[13px]"
                   data-chip-all
                   [attr.aria-pressed]="allChosen()"
-                  (click)="chooseAll()"
+                  (click)="toggleAll()"
                 >
                   Alla
                 </button>
@@ -383,21 +384,17 @@ export class SparandePage {
     () => this.chosenKeys().size === (this.data()?.accounts.length ?? 0),
   );
 
-  /** Turns an account on or off; the last one on stays on. */
+  /** Turns an account on or off. */
   protected toggle(key: string): void {
     const next = new Set(this.chosenKeys());
-    if (next.has(key)) {
-      if (next.size === 1) return;
-      next.delete(key);
-    } else {
-      next.add(key);
-    }
+    if (!next.delete(key)) next.add(key);
     this.chosen.set(next);
     this.hovered.set(null);
   }
 
-  protected chooseAll(): void {
-    this.chosen.set(null);
+  /** Alla: turns every account on, or every one off when all are on. */
+  protected toggleAll(): void {
+    this.chosen.set(this.allChosen() ? new Set() : null);
     this.hovered.set(null);
   }
 

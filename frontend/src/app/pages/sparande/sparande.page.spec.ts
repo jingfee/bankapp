@@ -191,13 +191,22 @@ describe('SparandePage', () => {
     expect(root.querySelector('[data-chip-all]')?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('keeps the last chip on', async () => {
-    const { root, click } = await render();
-    await click('[data-chip="connected-1"]');
-    await click('[data-chip="manual-2"]');
+  it('turns every account off with Alla when all are on, to pick from none', async () => {
+    const { root, text, click } = await render();
+    expect(root.querySelector('[data-chart-summary]')).toBeNull();
+    await click('[data-chip-all]');
+    expect(root.querySelectorAll('[data-chip][aria-pressed="true"]')).toHaveLength(0);
+    expect(root.querySelector('[data-chip-all]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(root.querySelectorAll('[data-area]')).toHaveLength(0);
+    expect(text('[data-chart-summary]')).toBe('Välj minst ett konto att visa.');
+
     await click('[data-chip="manual-1"]');
-    expect(root.querySelector('[data-chip="manual-1"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelectorAll('[data-area]')).toHaveLength(1);
+    expect(root.querySelector('[data-chart-summary]')).toBeNull();
+
+    await click('[data-chip="manual-1"]');
+    await click('[data-chip-all]');
+    expect(root.querySelectorAll('[data-area]')).toHaveLength(2);
   });
 
   it('shows a month with its accounts, net deposits and growth on hover', async () => {
