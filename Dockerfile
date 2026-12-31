@@ -5,7 +5,7 @@ ARG NODE_VERSION=22.22.3
 
 FROM node:${NODE_VERSION}-slim AS build
 ENV CI=true
-RUN npm install --global pnpm@12.18.0
+RUN npm install --global pnpm@12.31.0
 WORKDIR /app
 
 # Install dependencies first so this layer is cached until the manifests change.
