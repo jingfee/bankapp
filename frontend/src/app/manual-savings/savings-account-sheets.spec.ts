@@ -233,6 +233,30 @@ describe('SavingsAccountSheets', () => {
     expect(sent('reopen')).toEqual([[7]]);
   });
 
+  it('deletes a closed account for good once confirmed, and does not offer it for an open one', async () => {
+    const { root, click, openMenu, open } = await render([
+      ISK,
+      { ...ISK, id: 8, name: 'Gammal ISK', closedOn: '2026-01-15', balance: 0, growth: null },
+    ]);
+    await open();
+    await openMenu('[data-history-sheet]');
+    expect(root.querySelector('[data-close]')).not.toBeNull();
+    expect(root.querySelector('[data-delete-account]')).toBeNull();
+    await click('[data-history-done]');
+
+    await open('history', 8);
+    await openMenu('[data-history-sheet]');
+    await click('[data-delete-account]');
+    expect(root.querySelector('[role=alertdialog] [data-title]')?.textContent).toContain(
+      'Ta bort Gammal ISK helt?',
+    );
+    expect(sent('delete')).toEqual([]);
+    await click('[role=alertdialog] [data-confirm]');
+    expect(sent('delete')).toEqual([[8]]);
+    expect(root.querySelector('[role=alertdialog]')).toBeNull();
+    expect(root.querySelector('[data-history-sheet]')).toBeNull();
+  });
+
   it('renames an account from the menu of its history', async () => {
     const { click, type, openMenu, open } = await render();
     await open();

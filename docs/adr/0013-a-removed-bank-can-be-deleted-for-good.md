@@ -18,3 +18,5 @@ Accepted as the cost of deleting for good:
 - Manual transactions that a deleted transaction replaced come back (Replace).
 - Settlement reports already saved to disk keep the old figures until they are saved again.
 - Nightly backups still hold the data until they rotate out, up to 7 days.
+
+Amended 2026-12-31: a manual savings account can be deleted for good in the same two steps: it must be closed first, and deleting it is confirmed separately. No name is typed, as only its balance entries are lost and no transactions. Its past months disappear from the Sparande chart. If it continued a removed bank's savings account, that account becomes a hidden account, so it neither returns to Sparande nor has its transactions start to count.

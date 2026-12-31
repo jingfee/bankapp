@@ -155,6 +155,14 @@ export class AccountClosed extends DomainError {
   }
 }
 
+/** Only a closed manual savings account can be deleted, so it is never deleted by accident. */
+export class AccountOpen extends DomainError {
+  readonly kind = 'conflict';
+  constructor() {
+    super('The account is open; close it before deleting it');
+  }
+}
+
 /** Moving an entry onto a day that already has one would silently replace that one. */
 export class EntryDateTaken extends DomainError {
   readonly kind = 'conflict';
